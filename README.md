@@ -1,6 +1,3 @@
-cd /root/scbagong && cat > README.md <<'EOF'
-<div align="center">
-
 # ⚡ SCBAGONG
 ### PREMIUM TUNNELING PROJECT
 
