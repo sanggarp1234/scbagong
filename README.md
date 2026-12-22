@@ -14,5 +14,9 @@
 ## 🚀 INSTALLATION
 
 **1. Update VPS**
-```bash
-apt update && apt upgrade -y
+```apt update -y
+apt install git -y
+
+git clone https://github.com/sanggarp1234/scbagong.git
+cd scbagong
+bash core.sh
