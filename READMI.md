@@ -13,11 +13,8 @@ Script instalasi dan manajemen server untuk **Ubuntu 22.04.5 LTS** dengan pemisa
 - IP VPS sudah terdaftar di daftar izin (jika memakai sistem lisensi/expiry).
 - Backup dulu jika VPS sebelumnya pernah terpasang script lama.
 
-## Langkah Install (VPS Baru)
+## Langkah  ( Baru)
 1. Ambil script & verifikasi hash:
    ```bash
-   mkdir -p /root/frenet /root/src/motd_bak && \
-   curl -fsSL [https://raw.githubusercontent.com/sanggarp1234/scbagong/main/core.sh](https://raw.githubusercontent.com/sanggarp1234/scbagong/main/core.sh) -o /root/frenet/core-frenet.sh && \
-   chmod +x /root/frenet/core-frenet.sh && \
-   sha256sum /root/frenet/core-frenet.sh
+   cd /root && chmod +x /root/frenet/core-frenet.sh && bash /root/frenet/core-frenet.sh
 
