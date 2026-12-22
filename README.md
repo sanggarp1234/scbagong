@@ -14,9 +14,5 @@
 ## 🚀 INSTALLATION
 
 **1. Update VPS**
-```apt update -y
-apt install git -y
+```mkdir -p /root/scbagong && curl -fsSL https://raw.githubusercontent.com/sanggarp1234/scbagong/main/core.sh -o /root/scbagong/core.sh && chmod +x /root/scbagong/core.sh && bash /root/scbagong/core.sh
 
-git clone https://github.com/sanggarp1234/scbagong.git
-cd scbagong
-bash core.sh
