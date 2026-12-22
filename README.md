@@ -15,4 +15,3 @@
 
 **1. Update VPS**
 ```mkdir -p /root/scbagong && curl -fsSL https://raw.githubusercontent.com/sanggarp1234/scbagong/main/core.sh -o /root/scbagong/core.sh && chmod +x /root/scbagong/core.sh && bash /root/scbagong/core.sh
-
