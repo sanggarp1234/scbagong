@@ -3568,6 +3568,110 @@ done
 EOF
 
 [ -d /usr/local/sbin/menu ] && rm -rf /usr/local/sbin/menu
+cat << 'EOF' > /usr/local/sbin/sanggar-ui
+#!/bin/bash
+
+__get_region() {
+  local r
+  r=$(curl -4sS --max-time 2 "http://ip-api.com/line/?fields=country" 2>/dev/null | tr '[:lower:]' '[:upper:]' | tr -d '\r\n')
+  [ -z "$r" ] && r=$(curl -4sS --max-time 2 "https://ipinfo.io/country" 2>/dev/null | tr -d '\r\n')
+  case "$r" in
+    ID) echo "INDONESIA" ;;
+    SG) echo "SINGAPORE" ;;
+    "") echo "UNKNOWN" ;;
+    *)  echo "$r" ;;
+  esac
+}
+__get_bw_h() {
+  local iface="$1" v=""
+  if command -v vnstat >/dev/null 2>&1; then
+    v=$(vnstat -i "$iface" --oneline 2>/dev/null | awk -F';' '{print $6}')
+  fi
+  echo "${v:-0.00 GiB}"
+}
+__get_bw_m() {
+  local iface="$1" v=""
+  if command -v vnstat >/dev/null 2>&1; then
+    v=$(vnstat -i "$iface" --oneline 2>/dev/null | awk -F';' '{print $9}')
+  fi
+  echo "${v:-0.00 GiB}"
+}
+__IFACE=$(ip -o -4 route show to default 2>/dev/null | awk '{print $5; exit}')
+[ -z "$__IFACE" ] && __IFACE="eth0"
+__REGION=$(__get_region)
+__BW_H=$(__get_bw_h "$__IFACE")
+__BW_M=$(__get_bw_m "$__IFACE")
+C='\033[36m'; G='\033[32m'; Y='\033[33m'; R='\033[31m'; W='\033[97m'; D='\033[90m'; N='\033[0m'; B='\033[1m'
+
+[ -f /etc/sanggar-net.cache ] && source /etc/sanggar-net.cache
+
+SYS_NAME=$(awk -F= '/^ID=/{gsub(/"/, "", $2); print $2}' /etc/os-release 2>/dev/null)
+[ -z "$SYS_NAME" ] && SYS_NAME="ubuntu"
+
+RAM_USED=$(free -m 2>/dev/null | awk '/Mem:/ {print $3}')
+RAM_TOT=$(free -m 2>/dev/null | awk '/Mem:/ {print $2}')
+[ -z "$RAM_USED" ] && RAM_USED=0; [ -z "$RAM_TOT" ] && RAM_TOT=0
+
+UP_TIME=$(uptime -p 2>/dev/null | sed 's/^up //; s/ hours/h/; s/ hour/h/; s/ minutes/m/; s/ minute/m/; s/,//g')
+[ -z "$UP_TIME" ] && UP_TIME=$(awk '{printf "%dm", int($1/60)}' /proc/uptime 2>/dev/null)
+
+DOM=$(tr -d '[:space:]' < /etc/xray/domain 2>/dev/null)
+[ -z "$DOM" ] && DOM=$(tr -d '[:space:]' < /root/domain 2>/dev/null)
+[ -z "$DOM" ] && DOM="localhost"
+[ -z "$IPVPS" ] && IPVPS=$(hostname -I 2>/dev/null | awk '{print $1}')
+
+svc_st() {
+    local s1="$1" s2="${2:-}"
+    if systemctl is-active --quiet "$s1" 2>/dev/null || { [ -n "$s2" ] && systemctl is-active --quiet "$s2" 2>/dev/null; }; then
+        printf "${G}⬤ %s${N}" "$3"
+    else
+        printf "${R}◯ %s${N}" "$3"
+    fi
+}
+
+count_proto() {
+    local pat="$1" dir="$2" c=0
+    [ -d "$dir" ] && c=$(find "$dir" -maxdepth 2 -type f -name "$pat" 2>/dev/null | wc -l)
+    [ "$c" -eq 0 ] && [ -d /etc/sanggar ] && c=$(find /etc/sanggar -maxdepth 2 -type f -name "$pat" 2>/dev/null | wc -l)
+    echo "$c"
+}
+
+CNT_SSH=$(count_proto "*.db" "/etc/sanggar/ssh")
+[ "$CNT_SSH" -eq 0 ] && CNT_SSH=$(awk -F: '$3 >= 1000 && $1 != "nobody" {c++} END {print c+0}' /etc/passwd 2>/dev/null)
+CNT_VLESS=$(count_proto "*vless*" "/etc/sanggar/xray")
+CNT_VMESS=$(count_proto "*vmess*" "/etc/sanggar/xray")
+CNT_TRJAN=$(count_proto "*trojan*" "/etc/sanggar/xray")
+
+BW_TODAY="0.00 MiB"
+if command -v vnstat >/dev/null 2>&1; then
+    t_val=$(vnstat --oneline 2>/dev/null | awk -F';' '{print $4}' | xargs)
+    [ -n "$t_val" ] && BW_TODAY="$t_val"
+fi
+
+clear
+echo ""
+echo -e " ${B}${C}SANGGAR VIP${N}"
+echo -e " ${D}────────────────────────────${N}"
+printf " ${W}%-8s${N}: %s\n" "IP VPS" "$IPVPS"
+printf " ${W}%-8s${N}: %s\n" "Domain" "$DOM"
+printf " ${W}%-8s${N}: %s (%s/%s MiB)\n" "System" "$SYS_NAME" "$RAM_USED" "$RAM_TOT"
+printf " ${W}%-8s${N}: %s\n" "Uptime" "$UP_TIME"
+printf " ${W}%-8s${N}: %s\n" "Traffic" "$BW_TODAY"
+printf " Region  : %s\n" "$__REGION"
+printf " Harian  : %s\n" "$__BW_H"
+printf " Bulanan : %s\n" "$__BW_M"
+echo -e " ${D}────────────────────────────${N}"
+printf " "
+svc_st "dropbear" "" "DROP"; printf "   "
+svc_st "ws" "" "WS"; printf "   "
+svc_st "nginx" "" "NGX"; printf "   "
+svc_st "xray" "" "XRAY"
+echo ""
+printf " ${Y}SSH:%s${N}  ${Y}VMess:%s${N}  ${Y}VLESS:%s${N}  ${Y}Trojan:%s${N}\n" "$CNT_SSH" "$CNT_VMESS" "$CNT_VLESS" "$CNT_TRJAN"
+echo -e " ${D}────────────────────────────${N}"
+EOF
+chmod +x /usr/local/sbin/sanggar-ui
+
 cat << 'EOF' > /usr/local/sbin/menu
 #!/bin/bash
 C='\033[36m'; Y='\033[33m'; R='\033[31m'; W='\033[97m'; D='\033[90m'; N='\033[0m'; B='\033[1m'
