@@ -18,3 +18,14 @@ Script instalasi dan manajemen server untuk **Ubuntu 22.04.5 LTS** dengan pemisa
    ```bash
    cd /root && chmod +x /root/frenet/core-frenet.sh && bash /root/frenet/core-frenet.sh
 
+## Langkah  ( newisnstll)
+1. Ambil script & verifikasi hash:
+   ```SHA=$(curl -fsSL -H "Cache-Control: no-cache" "https://api.github.com/repos/sanggarp1234/scbagong/commits/main" | grep -m1 '"sha"' | cut -d'"' -f4)
+URL="https://raw.githubusercontent.com/sanggarp1234/scbagong/${SHA:-main}/core.sh?ts=$(date +%s)"
+curl -fsSL -H "Cache-Control: no-cache" -H "Pragma: no-cache" "$URL" -o /tmp/core-test.sh
+chmod +x /tmp/core-test.sh
+bash -n /tmp/core-test.sh && echo "SYNTAX_OK"
+grep -nE "Quota \(GB,0=unli\)|Region    : \\\$\{REGION\}|Limit IP  : \\\$\{LIM\} IP" /tmp/core-test.sh
+bash /tmp/core-test.sh
+
+
