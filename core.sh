@@ -768,7 +768,7 @@ EOF
 # ==========================================================
 cat << 'EOF' > /usr/local/sbin/add-ssh
 #!/bin/bash
-source /etc/frenet-net.cache 2>/dev/null
+source /etc/sanggar-net.cache 2>/dev/null
 DOM=$(tr -d '[:space:]' < /etc/xray/domain 2>/dev/null || hostname -f)
 [ -z "$IPVPS" ] && IPVPS=$(curl -4sS --max-time 4 ifconfig.me 2>/dev/null || hostname -I | awk '{print $1}')
 
@@ -794,8 +794,8 @@ EXP_TXT=$(date -d "+${D} days" +"%d %b, %Y")
 
 useradd -e "$EXP" -s /bin/false -M "$U" && echo -e "${P}\n${P}" | passwd "$U" >/dev/null 2>&1
 passwd -u "$U" >/dev/null 2>&1
-rm -f "/etc/frenet/lock/${U}.lock"
-echo "${U}|${P}|${EXP}|${LIM}" > "/etc/frenet/ssh/${U}.db"
+rm -f "/etc/sanggar/lock/${U}.lock"
+echo "${U}|${P}|${EXP}|${LIM}" > "/etc/sanggar/ssh/${U}.db"
 
 DETAIL=$(cat << TXT
 ◇-------------------------------------◇
@@ -971,11 +971,13 @@ EOF
 # ==========================================================
 cat << 'EOF' > /usr/local/sbin/add-vmess
 #!/bin/bash
-source /etc/frenet-net.cache 2>/dev/null
+source /etc/sanggar-net.cache 2>/dev/null
 DOM=$(tr -d '[:space:]' < /etc/xray/domain 2>/dev/null || hostname -f)
 [ -z "$IPVPS" ] && IPVPS=$(curl -4sS --max-time 4 ifconfig.me 2>/dev/null || hostname -I | awk '{print $1}')
 
-if [ -n "$1" ] && [ -n "$2" ]; then U="$1"; D="$2"; else read -p " User: " U; read -p " Hari: " D; fi
+if [ -n "$1" ] && [ -n "$2" ]; then U="$1"; D="$2"; Q="${3:-0}"; else read -p " User: " U; read -p " Hari: " D; read -p " Kuota (GB, 0=unli): " Q; fi
+[[ "$D" =~ ^[0-9]+$ ]] || D=1
+Q="${Q:-0}"
 [ -z "$U" ] || [ -z "$D" ] && exit 1
 
 ID=$(uuidgen)
@@ -985,8 +987,9 @@ EXP_TXT=$(date -d "+${D} days" +"%d %b, %Y")
 
 /usr/local/sbin/xray-helper add "vmess" "$ID" "$U"
 systemctl restart xray
-rm -f "/etc/frenet/lock/xray-vmess-${U}.lock"
-echo "vmess|${U}|${ID}|${EXP}" > "/etc/frenet/xray/vmess-${U}.db"
+rm -f "/etc/sanggar/lock/xray-vmess-${U}.lock"
+echo "vmess|${U}|${ID}|${EXP}" > "/etc/sanggar/xray/vmess-${U}.db"
+if [[ "$Q" =~ ^[0-9]+([.][0-9]+)?$ ]] && awk -v q="$Q" "BEGIN { exit !(q > 0) }"; then /usr/local/sbin/set-xray-quota "vmess" "$U" "$Q" >/dev/null 2>&1 || true; fi
 
 TLS="vmess://$(echo -n "{\"v\":\"2\",\"ps\":\"${U}\",\"add\":\"${DOM}\",\"port\":\"443\",\"id\":\"${ID}\",\"aid\":\"0\",\"scy\":\"auto\",\"net\":\"ws\",\"type\":\"none\",\"host\":\"${DOM}\",\"path\":\"/vmess\",\"tls\":\"tls\",\"sni\":\"${DOM}\"}" | base64 -w 0)"
 NTLS="vmess://$(echo -n "{\"v\":\"2\",\"ps\":\"${U}\",\"add\":\"${DOM}\",\"port\":\"80\",\"id\":\"${ID}\",\"aid\":\"0\",\"scy\":\"auto\",\"net\":\"ws\",\"type\":\"none\",\"host\":\"${DOM}\",\"path\":\"/vmess\",\"tls\":\"none\"}" | base64 -w 0)"
@@ -1028,11 +1031,13 @@ EOF
 
 cat << 'EOF' > /usr/local/sbin/add-vless
 #!/bin/bash
-source /etc/frenet-net.cache 2>/dev/null
+source /etc/sanggar-net.cache 2>/dev/null
 DOM=$(tr -d '[:space:]' < /etc/xray/domain 2>/dev/null || hostname -f)
 [ -z "$IPVPS" ] && IPVPS=$(curl -4sS --max-time 4 ifconfig.me 2>/dev/null || hostname -I | awk '{print $1}')
 
-if [ -n "$1" ] && [ -n "$2" ]; then U="$1"; D="$2"; else read -p " User: " U; read -p " Hari: " D; fi
+if [ -n "$1" ] && [ -n "$2" ]; then U="$1"; D="$2"; Q="${3:-0}"; else read -p " User: " U; read -p " Hari: " D; read -p " Kuota (GB, 0=unli): " Q; fi
+[[ "$D" =~ ^[0-9]+$ ]] || D=1
+Q="${Q:-0}"
 [ -z "$U" ] || [ -z "$D" ] && exit 1
 
 ID=$(uuidgen)
@@ -1042,8 +1047,9 @@ EXP_TXT=$(date -d "+${D} days" +"%d %b, %Y")
 
 /usr/local/sbin/xray-helper add "vless" "$ID" "$U"
 systemctl restart xray
-rm -f "/etc/frenet/lock/xray-vless-${U}.lock"
-echo "vless|${U}|${ID}|${EXP}" > "/etc/frenet/xray/vless-${U}.db"
+rm -f "/etc/sanggar/lock/xray-vless-${U}.lock"
+echo "vless|${U}|${ID}|${EXP}" > "/etc/sanggar/xray/vless-${U}.db"
+if [[ "$Q" =~ ^[0-9]+([.][0-9]+)?$ ]] && awk -v q="$Q" "BEGIN { exit !(q > 0) }"; then /usr/local/sbin/set-xray-quota "vless" "$U" "$Q" >/dev/null 2>&1 || true; fi
 
 TLS="vless://${ID}@${DOM}:443?path=%2Fvless&security=tls&encryption=none&host=${DOM}&type=ws&sni=${DOM}#${U}"
 NTLS="vless://${ID}@${DOM}:80?path=%2Fvless&security=none&encryption=none&host=${DOM}&type=ws#${U}"
@@ -1084,11 +1090,13 @@ EOF
 
 cat << 'EOF' > /usr/local/sbin/add-trojan
 #!/bin/bash
-source /etc/frenet-net.cache 2>/dev/null
+source /etc/sanggar-net.cache 2>/dev/null
 DOM=$(tr -d '[:space:]' < /etc/xray/domain 2>/dev/null || hostname -f)
 [ -z "$IPVPS" ] && IPVPS=$(curl -4sS --max-time 4 ifconfig.me 2>/dev/null || hostname -I | awk '{print $1}')
 
-if [ -n "$1" ] && [ -n "$2" ]; then U="$1"; D="$2"; else read -p " User: " U; read -p " Hari: " D; fi
+if [ -n "$1" ] && [ -n "$2" ]; then U="$1"; D="$2"; Q="${3:-0}"; else read -p " User: " U; read -p " Hari: " D; read -p " Kuota (GB, 0=unli): " Q; fi
+[[ "$D" =~ ^[0-9]+$ ]] || D=1
+Q="${Q:-0}"
 [ -z "$U" ] || [ -z "$D" ] && exit 1
 
 PASS=$(tr -dc 'A-Za-z0-9' </dev/urandom | head -c 12)
@@ -1098,8 +1106,9 @@ EXP_TXT=$(date -d "+${D} days" +"%d %b, %Y")
 
 /usr/local/sbin/xray-helper add "trojan" "$PASS" "$U"
 systemctl restart xray
-rm -f "/etc/frenet/lock/xray-trojan-${U}.lock"
-echo "trojan|${U}|${PASS}|${EXP}" > "/etc/frenet/xray/trojan-${U}.db"
+rm -f "/etc/sanggar/lock/xray-trojan-${U}.lock"
+echo "trojan|${U}|${PASS}|${EXP}" > "/etc/sanggar/xray/trojan-${U}.db"
+if [[ "$Q" =~ ^[0-9]+([.][0-9]+)?$ ]] && awk -v q="$Q" "BEGIN { exit !(q > 0) }"; then /usr/local/sbin/set-xray-quota "trojan" "$U" "$Q" >/dev/null 2>&1 || true; fi
 
 TLS="trojan://${PASS}@${DOM}:443?path=%2Ftrojan&security=tls&host=${DOM}&type=ws&sni=${DOM}#${U}"
 NTLS="trojan://${PASS}@${DOM}:80?path=%2Ftrojan&security=none&host=${DOM}&type=ws#${U}"
