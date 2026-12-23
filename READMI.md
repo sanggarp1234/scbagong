@@ -3,6 +3,7 @@
 Skrip instalasi VPS (SSH, VMess, VLESS, Trojan) dengan fitur:
 - **SSH**: Input Username, Password, Limit IP (Auto Lock 5 Menit), Quota (GB, 0=unli), Durasi (hari), serta notifikasi Telegram.
 - **Xray (VMess / VLESS / Trojan)**: Input Nama, Limit IP, Quota (GB, 0=unli), Durasi (hari), dan deteksi **Region** otomatis sesuai IP VPS (`INDONESIA` / `SINGAPORE` / dll.) tanpa menampilkan IP VPS di nota.
+- **Menu CLI (`sanggar-ui`)**: Header menampilkan `Region` otomatis serta metrik bandwidth `Harian` dan `Bulanan` berbasis `vnstat`.
 
 ## Install Bersih (Anti-Cache CDN)
 
