@@ -971,25 +971,47 @@ EOF
 # ==========================================================
 cat << 'EOF' > /usr/local/sbin/add-vmess
 #!/bin/bash
-source /etc/sanggar-net.cache 2>/dev/null
+source /etc/frenet-net.cache 2>/dev/null
 DOM=$(tr -d '[:space:]' < /etc/xray/domain 2>/dev/null || hostname -f)
-[ -z "$IPVPS" ] && IPVPS=$(curl -4sS --max-time 4 ifconfig.me 2>/dev/null || hostname -I | awk '{print $1}')
+REGION=$(curl -4sS --max-time 3 "http://ip-api.com/line/?fields=country" 2>/dev/null | tr '[:lower:]' '[:upper:]' | tr -d '\r\n')
+[ -z "$REGION" ] && REGION=$(curl -4sS --max-time 3 "https://ipinfo.io/country" 2>/dev/null | tr -d '\r\n')
+[ "$REGION" = "ID" ] && REGION="INDONESIA"
+[ "$REGION" = "SG" ] && REGION="SINGAPORE"
+[ -z "$REGION" ] && REGION="UNKNOWN"
 
-if [ -n "$1" ] && [ -n "$2" ]; then U="$1"; D="$2"; Q="${3:-0}"; else read -p " User: " U; read -p " Hari: " D; read -p " Kuota (GB, 0=unli): " Q; fi
-[[ "$D" =~ ^[0-9]+$ ]] || D=1
-Q="${Q:-0}"
+if [ -n "$1" ] && [ -n "$2" ]; then
+    U="$1"; D="$2"; LIM="${3:-1}"; Q="${4:-0}"
+else
+    read -p " Nama              : " U
+    read -p " IP (Limit)        : " LIM
+    read -p " Quota (GB,0=unli) : " Q
+    read -p " Durasi (Hari)     : " D
+fi
 [ -z "$U" ] || [ -z "$D" ] && exit 1
+[[ "$D" =~ ^[0-9]+$ ]] || D=1
+LIM="${LIM:-1}"
+[[ "$LIM" =~ ^[0-9]+$ ]] || LIM=1
+Q="${Q:-0}"
+[[ "$Q" =~ ^[0-9]+([.][0-9]+)?$ ]] || Q=0
 
 ID=$(uuidgen)
 CRT_TXT=$(date +"%d %b, %Y")
 EXP=$(date -d "+${D} days" +"%Y-%m-%d")
 EXP_TXT=$(date -d "+${D} days" +"%d %b, %Y")
 
+mkdir -p /etc/frenet/xray /etc/frenet/quota /etc/frenet/lock
 /usr/local/sbin/xray-helper add "vmess" "$ID" "$U"
 systemctl restart xray
-rm -f "/etc/sanggar/lock/xray-vmess-${U}.lock"
-echo "vmess|${U}|${ID}|${EXP}" > "/etc/sanggar/xray/vmess-${U}.db"
-if [[ "$Q" =~ ^[0-9]+([.][0-9]+)?$ ]] && awk -v q="$Q" "BEGIN { exit !(q > 0) }"; then /usr/local/sbin/set-xray-quota "vmess" "$U" "$Q" >/dev/null 2>&1 || true; fi
+rm -f "/etc/frenet/lock/xray-vmess-${U}.lock"
+echo "vmess|${U}|${ID}|${EXP}|${LIM}" > "/etc/frenet/xray/vmess-${U}.db"
+
+if [ "$Q" != "0" ] && awk -v q="$Q" 'BEGIN { exit !(q > 0) }'; then
+    /usr/local/sbin/set-xray-quota "vmess" "$U" "$Q" >/dev/null 2>&1 || true
+    QUOTA_TXT="${Q} GB"
+else
+    rm -f "/etc/frenet/quota/vmess-${U}.quota"
+    QUOTA_TXT="Unlimited"
+fi
 
 TLS="vmess://$(echo -n "{\"v\":\"2\",\"ps\":\"${U}\",\"add\":\"${DOM}\",\"port\":\"443\",\"id\":\"${ID}\",\"aid\":\"0\",\"scy\":\"auto\",\"net\":\"ws\",\"type\":\"none\",\"host\":\"${DOM}\",\"path\":\"/vmess\",\"tls\":\"tls\",\"sni\":\"${DOM}\"}" | base64 -w 0)"
 NTLS="vmess://$(echo -n "{\"v\":\"2\",\"ps\":\"${U}\",\"add\":\"${DOM}\",\"port\":\"80\",\"id\":\"${ID}\",\"aid\":\"0\",\"scy\":\"auto\",\"net\":\"ws\",\"type\":\"none\",\"host\":\"${DOM}\",\"path\":\"/vmess\",\"tls\":\"none\"}" | base64 -w 0)"
@@ -998,9 +1020,10 @@ DETAIL=$(cat << TXT
 ◇-------------------------------------◇
       XRAY/VMESS
 ◇-------------------------------------◇
-Remarks   : ${U}
+Nama      : ${U}
 Domain    : ${DOM}
-IP VPS    : ${IPVPS}
+Region    : ${REGION}
+Limit IP  : ${LIM} IP
 Port TLS  : 443
 Port NTLS : 80
 id        : ${ID}
@@ -1017,7 +1040,8 @@ VMESS WS NO TLS
 ◇-------------------------------------◇
 ${NTLS}
 ◇-------------------------------------◇
-Aktif Selama   : ${D} Hari
+Durasi         : ${D} Hari
+Quota          : ${QUOTA_TXT}
 Dibuat Pada    : ${CRT_TXT}
 Berakhir Pada  : ${EXP_TXT}
 ◇-------------------------------------◇
@@ -1026,30 +1050,52 @@ TXT
 
 clear
 printf "\n%s\n\n" "$DETAIL"
-/usr/local/sbin/send-nota-tg "$DETAIL" "VMESS" "AUTO" "" "$U" "1 IP" "" "${D} HARI" "$EXP_TXT"
+/usr/local/sbin/send-nota-tg "$DETAIL" "VMESS" "AUTO" "" "$U" "${LIM} IP" "" "${D} HARI" "$EXP_TXT"
 EOF
 
 cat << 'EOF' > /usr/local/sbin/add-vless
 #!/bin/bash
-source /etc/sanggar-net.cache 2>/dev/null
+source /etc/frenet-net.cache 2>/dev/null
 DOM=$(tr -d '[:space:]' < /etc/xray/domain 2>/dev/null || hostname -f)
-[ -z "$IPVPS" ] && IPVPS=$(curl -4sS --max-time 4 ifconfig.me 2>/dev/null || hostname -I | awk '{print $1}')
+REGION=$(curl -4sS --max-time 3 "http://ip-api.com/line/?fields=country" 2>/dev/null | tr '[:lower:]' '[:upper:]' | tr -d '\r\n')
+[ -z "$REGION" ] && REGION=$(curl -4sS --max-time 3 "https://ipinfo.io/country" 2>/dev/null | tr -d '\r\n')
+[ "$REGION" = "ID" ] && REGION="INDONESIA"
+[ "$REGION" = "SG" ] && REGION="SINGAPORE"
+[ -z "$REGION" ] && REGION="UNKNOWN"
 
-if [ -n "$1" ] && [ -n "$2" ]; then U="$1"; D="$2"; Q="${3:-0}"; else read -p " User: " U; read -p " Hari: " D; read -p " Kuota (GB, 0=unli): " Q; fi
-[[ "$D" =~ ^[0-9]+$ ]] || D=1
-Q="${Q:-0}"
+if [ -n "$1" ] && [ -n "$2" ]; then
+    U="$1"; D="$2"; LIM="${3:-1}"; Q="${4:-0}"
+else
+    read -p " Nama              : " U
+    read -p " IP (Limit)        : " LIM
+    read -p " Quota (GB,0=unli) : " Q
+    read -p " Durasi (Hari)     : " D
+fi
 [ -z "$U" ] || [ -z "$D" ] && exit 1
+[[ "$D" =~ ^[0-9]+$ ]] || D=1
+LIM="${LIM:-1}"
+[[ "$LIM" =~ ^[0-9]+$ ]] || LIM=1
+Q="${Q:-0}"
+[[ "$Q" =~ ^[0-9]+([.][0-9]+)?$ ]] || Q=0
 
 ID=$(uuidgen)
 CRT_TXT=$(date +"%d %b, %Y")
 EXP=$(date -d "+${D} days" +"%Y-%m-%d")
 EXP_TXT=$(date -d "+${D} days" +"%d %b, %Y")
 
+mkdir -p /etc/frenet/xray /etc/frenet/quota /etc/frenet/lock
 /usr/local/sbin/xray-helper add "vless" "$ID" "$U"
 systemctl restart xray
-rm -f "/etc/sanggar/lock/xray-vless-${U}.lock"
-echo "vless|${U}|${ID}|${EXP}" > "/etc/sanggar/xray/vless-${U}.db"
-if [[ "$Q" =~ ^[0-9]+([.][0-9]+)?$ ]] && awk -v q="$Q" "BEGIN { exit !(q > 0) }"; then /usr/local/sbin/set-xray-quota "vless" "$U" "$Q" >/dev/null 2>&1 || true; fi
+rm -f "/etc/frenet/lock/xray-vless-${U}.lock"
+echo "vless|${U}|${ID}|${EXP}|${LIM}" > "/etc/frenet/xray/vless-${U}.db"
+
+if [ "$Q" != "0" ] && awk -v q="$Q" 'BEGIN { exit !(q > 0) }'; then
+    /usr/local/sbin/set-xray-quota "vless" "$U" "$Q" >/dev/null 2>&1 || true
+    QUOTA_TXT="${Q} GB"
+else
+    rm -f "/etc/frenet/quota/vless-${U}.quota"
+    QUOTA_TXT="Unlimited"
+fi
 
 TLS="vless://${ID}@${DOM}:443?path=%2Fvless&security=tls&encryption=none&host=${DOM}&type=ws&sni=${DOM}#${U}"
 NTLS="vless://${ID}@${DOM}:80?path=%2Fvless&security=none&encryption=none&host=${DOM}&type=ws#${U}"
@@ -1058,9 +1104,10 @@ DETAIL=$(cat << TXT
 ◇-------------------------------------◇
       XRAY/VLESS
 ◇-------------------------------------◇
-Remarks   : ${U}
+Nama      : ${U}
 Domain    : ${DOM}
-IP VPS    : ${IPVPS}
+Region    : ${REGION}
+Limit IP  : ${LIM} IP
 Port TLS  : 443
 Port NTLS : 80
 id        : ${ID}
@@ -1076,7 +1123,8 @@ VLESS WS NO TLS
 ◇-------------------------------------◇
 ${NTLS}
 ◇-------------------------------------◇
-Aktif Selama   : ${D} Hari
+Durasi         : ${D} Hari
+Quota          : ${QUOTA_TXT}
 Dibuat Pada    : ${CRT_TXT}
 Berakhir Pada  : ${EXP_TXT}
 ◇-------------------------------------◇
@@ -1085,30 +1133,52 @@ TXT
 
 clear
 printf "\n%s\n\n" "$DETAIL"
-/usr/local/sbin/send-nota-tg "$DETAIL" "VLESS" "AUTO" "" "$U" "1 IP" "" "${D} HARI" "$EXP_TXT"
+/usr/local/sbin/send-nota-tg "$DETAIL" "VLESS" "AUTO" "" "$U" "${LIM} IP" "" "${D} HARI" "$EXP_TXT"
 EOF
 
 cat << 'EOF' > /usr/local/sbin/add-trojan
 #!/bin/bash
-source /etc/sanggar-net.cache 2>/dev/null
+source /etc/frenet-net.cache 2>/dev/null
 DOM=$(tr -d '[:space:]' < /etc/xray/domain 2>/dev/null || hostname -f)
-[ -z "$IPVPS" ] && IPVPS=$(curl -4sS --max-time 4 ifconfig.me 2>/dev/null || hostname -I | awk '{print $1}')
+REGION=$(curl -4sS --max-time 3 "http://ip-api.com/line/?fields=country" 2>/dev/null | tr '[:lower:]' '[:upper:]' | tr -d '\r\n')
+[ -z "$REGION" ] && REGION=$(curl -4sS --max-time 3 "https://ipinfo.io/country" 2>/dev/null | tr -d '\r\n')
+[ "$REGION" = "ID" ] && REGION="INDONESIA"
+[ "$REGION" = "SG" ] && REGION="SINGAPORE"
+[ -z "$REGION" ] && REGION="UNKNOWN"
 
-if [ -n "$1" ] && [ -n "$2" ]; then U="$1"; D="$2"; Q="${3:-0}"; else read -p " User: " U; read -p " Hari: " D; read -p " Kuota (GB, 0=unli): " Q; fi
-[[ "$D" =~ ^[0-9]+$ ]] || D=1
-Q="${Q:-0}"
+if [ -n "$1" ] && [ -n "$2" ]; then
+    U="$1"; D="$2"; LIM="${3:-1}"; Q="${4:-0}"
+else
+    read -p " Nama              : " U
+    read -p " IP (Limit)        : " LIM
+    read -p " Quota (GB,0=unli) : " Q
+    read -p " Durasi (Hari)     : " D
+fi
 [ -z "$U" ] || [ -z "$D" ] && exit 1
+[[ "$D" =~ ^[0-9]+$ ]] || D=1
+LIM="${LIM:-1}"
+[[ "$LIM" =~ ^[0-9]+$ ]] || LIM=1
+Q="${Q:-0}"
+[[ "$Q" =~ ^[0-9]+([.][0-9]+)?$ ]] || Q=0
 
 PASS=$(tr -dc 'A-Za-z0-9' </dev/urandom | head -c 12)
 CRT_TXT=$(date +"%d %b, %Y")
 EXP=$(date -d "+${D} days" +"%Y-%m-%d")
 EXP_TXT=$(date -d "+${D} days" +"%d %b, %Y")
 
+mkdir -p /etc/frenet/xray /etc/frenet/quota /etc/frenet/lock
 /usr/local/sbin/xray-helper add "trojan" "$PASS" "$U"
 systemctl restart xray
-rm -f "/etc/sanggar/lock/xray-trojan-${U}.lock"
-echo "trojan|${U}|${PASS}|${EXP}" > "/etc/sanggar/xray/trojan-${U}.db"
-if [[ "$Q" =~ ^[0-9]+([.][0-9]+)?$ ]] && awk -v q="$Q" "BEGIN { exit !(q > 0) }"; then /usr/local/sbin/set-xray-quota "trojan" "$U" "$Q" >/dev/null 2>&1 || true; fi
+rm -f "/etc/frenet/lock/xray-trojan-${U}.lock"
+echo "trojan|${U}|${PASS}|${EXP}|${LIM}" > "/etc/frenet/xray/trojan-${U}.db"
+
+if [ "$Q" != "0" ] && awk -v q="$Q" 'BEGIN { exit !(q > 0) }'; then
+    /usr/local/sbin/set-xray-quota "trojan" "$U" "$Q" >/dev/null 2>&1 || true
+    QUOTA_TXT="${Q} GB"
+else
+    rm -f "/etc/frenet/quota/trojan-${U}.quota"
+    QUOTA_TXT="Unlimited"
+fi
 
 TLS="trojan://${PASS}@${DOM}:443?path=%2Ftrojan&security=tls&host=${DOM}&type=ws&sni=${DOM}#${U}"
 NTLS="trojan://${PASS}@${DOM}:80?path=%2Ftrojan&security=none&host=${DOM}&type=ws#${U}"
@@ -1117,9 +1187,10 @@ DETAIL=$(cat << TXT
 ◇-------------------------------------◇
       XRAY/TROJAN
 ◇-------------------------------------◇
-Remarks   : ${U}
+Nama      : ${U}
 Domain    : ${DOM}
-IP VPS    : ${IPVPS}
+Region    : ${REGION}
+Limit IP  : ${LIM} IP
 Port TLS  : 443
 Port NTLS : 80
 Password  : ${PASS}
@@ -1134,7 +1205,8 @@ TROJAN WS NO TLS
 ◇-------------------------------------◇
 ${NTLS}
 ◇-------------------------------------◇
-Aktif Selama   : ${D} Hari
+Durasi         : ${D} Hari
+Quota          : ${QUOTA_TXT}
 Dibuat Pada    : ${CRT_TXT}
 Berakhir Pada  : ${EXP_TXT}
 ◇-------------------------------------◇
@@ -1143,7 +1215,7 @@ TXT
 
 clear
 printf "\n%s\n\n" "$DETAIL"
-/usr/local/sbin/send-nota-tg "$DETAIL" "TROJAN" "AUTO" "" "$U" "1 IP" "" "${D} HARI" "$EXP_TXT"
+/usr/local/sbin/send-nota-tg "$DETAIL" "TROJAN" "AUTO" "" "$U" "${LIM} IP" "" "${D} HARI" "$EXP_TXT"
 EOF
 
 cat << 'EOF' > /usr/local/sbin/trial-vmess
