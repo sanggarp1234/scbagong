@@ -1,0 +1,1 @@
+0 0 * * * root /usr/local/sbin/xp >/dev/null 2>&1
