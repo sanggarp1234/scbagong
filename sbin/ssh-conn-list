@@ -1,0 +1,28 @@
+#!/bin/bash
+MAPDIR="${SANGGAR_WS_MAP:-/run/sanggar-ws}"
+declare -A PU
+while read -r pid uid comm; do
+  case "$comm" in
+    dropbear|sshd|sshd-session)
+      [ "$uid" -gt 0 ] 2>/dev/null || continue
+      user=$(getent passwd "$uid" | cut -d: -f1)
+      [ -n "$user" ] && PU[$pid]="$user"
+      ;;
+  esac
+done < <(ps -eo pid=,uid=,comm=)
+[ "${#PU[@]}" -eq 0 ] && exit 0
+
+while read -r _ _ local_ep peer proc; do
+  [[ "$proc" =~ pid=([0-9]+) ]] || continue
+  pid="${BASH_REMATCH[1]}"
+  U="${PU[$pid]:-}"
+  [ -z "$U" ] && continue
+  lport="${local_ep##*:}"
+  port="${peer##*:}"
+  ip="${peer%:*}"
+  ip="${ip#[}"; ip="${ip%]}"; ip="${ip#::ffff:}"
+  if [ "$ip" = "127.0.0.1" ] && [ -s "$MAPDIR/$port" ]; then
+    ip=$(head -c 64 "$MAPDIR/$port" | tr -d '[:space:]')
+  fi
+  echo "$pid $U $ip"
+done < <(ss -Htnp state established 2>/dev/null | grep -E '"(dropbear|sshd|sshd-session)"')
