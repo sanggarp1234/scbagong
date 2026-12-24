@@ -1743,7 +1743,7 @@ cat << 'EOF' > /usr/local/sbin/limit-xray-quota
 QUOTA_DIR="/etc/sanggar/quota"
 DB_DIR="/etc/sanggar/xray"
 LOCK_DIR="/etc/sanggar/lock"
-LOG_FILE="/var/log/frenet-quota.log"
+LOG_FILE="/var/log/sanggar-quota.log"
 XRAY_BIN=$(command -v xray || echo "/usr/local/bin/xray")
 
 mkdir -p "$QUOTA_DIR" "$DB_DIR" "$LOCK_DIR"
@@ -1865,7 +1865,7 @@ cat << 'EOF' > /usr/local/sbin/setup-slowdns
 C='\033[36m'; G='\033[32m'; R='\033[31m'; Y='\033[33m'; D='\033[90m'; N='\033[0m'; B='\033[1m'
 SDNS_DIR="/etc/sanggar/slowdns"
 BIN_PATH="/usr/local/bin/dnstt-server"
-SVC_PATH="/etc/systemd/system/frenet-slowdns.service"
+SVC_PATH="/etc/systemd/system/sanggar-slowdns.service"
 mkdir -p "$SDNS_DIR"
 
 [ -f /etc/sanggar-net.cache ] && source /etc/sanggar-net.cache
@@ -1931,8 +1931,8 @@ SVC
 
 ufw allow 5300/udp >/dev/null 2>&1 || true
 systemctl daemon-reload
-systemctl enable frenet-slowdns >/dev/null 2>&1
-systemctl restart frenet-slowdns
+systemctl enable sanggar-slowdns >/dev/null 2>&1
+systemctl restart sanggar-slowdns
 
 echo -e " ${G}[OK] SlowDNS aktif di UDP :5300 (redirect dari :53).${N}"
 echo -e " ${D}------------------------------------------${N}"
@@ -1958,7 +1958,7 @@ TARGET_ADDR="127.0.0.1:143"
 PUB_KEY="-"
 [ -f "${SDNS_DIR}/server.pub" ] && PUB_KEY=$(tr -d '[:space:]' < "${SDNS_DIR}/server.pub")
 
-if systemctl is-active --quiet frenet-slowdns 2>/dev/null; then
+if systemctl is-active --quiet sanggar-slowdns 2>/dev/null; then
     ST_SDNS="${G}ACTIVE (UDP 53 -> 5300)${N}"
 else
     ST_SDNS="${R}OFF / BELUM DISETUP${N}"
@@ -2016,8 +2016,8 @@ fi
 systemctl restart dropbear ws 2>/dev/null
 systemctl is-active --quiet dropbear && echo -e " Dropbr  : ${G}ON (active)${N}" || echo -e " Dropbr  : ${R}OFF${N}"
 systemctl is-active --quiet ws && echo -e " WS      : ${G}ON (active)${N}" || echo -e " WS      : ${R}OFF${N}"
-if [ -f /etc/systemd/system/frenet-slowdns.service ]; then
-    systemctl is-active --quiet frenet-slowdns && echo -e " SlowDNS : ${G}ON (active)${N}" || echo -e " SlowDNS : ${Y}OFF${N}"
+if [ -f /etc/systemd/system/sanggar-slowdns.service ]; then
+    systemctl is-active --quiet sanggar-slowdns && echo -e " SlowDNS : ${G}ON (active)${N}" || echo -e " SlowDNS : ${Y}OFF${N}"
 fi
 echo -e " ${D}------------------------------------------${N}"
 EOF
@@ -2030,7 +2030,7 @@ cat << 'EOF' > /usr/local/sbin/backup-tg
 set -f
 C='\033[36m'; G='\033[32m'; R='\033[31m'; Y='\033[33m'; D='\033[90m'; N='\033[0m'; B='\033[1m'
 CFG_TG="/etc/sanggar/tg-backup.conf"
-mkdir -p /etc/frenet /tmp
+mkdir -p /etc/sanggar /tmp
 
 [ -f "$CFG_TG" ] && source "$CFG_TG"
 B_TOKEN="${BACKUP_BOT_TOKEN:-$BOT_TOKEN}"
@@ -2051,11 +2051,11 @@ DOM=$(tr -d '[:space:]' < /etc/xray/domain 2>/dev/null)
 
 IP_SAFE=$(printf '%s' "$IPVPS" | tr -c '0-9A-Za-z._-' '_')
 TGL=$(date +"%Y-%m-%d_%H%M%S")
-OUT_NAME="frenet-backup-${IP_SAFE}-${TGL}.tar.gz"
+OUT_NAME="sanggar-backup-${IP_SAFE}-${TGL}.tar.gz"
 OUT_PATH="/tmp/${OUT_NAME}"
 
 TARGETS=()
-for p in /etc/frenet /usr/local/etc/xray/config.json /etc/xray/domain /etc/xray/xray.crt /etc/xray/xray.key /etc/issue.net /root/.config/rclone/rclone.conf; do
+for p in /etc/sanggar /usr/local/etc/xray/config.json /etc/xray/domain /etc/xray/xray.crt /etc/xray/xray.key /etc/issue.net /root/.config/rclone/rclone.conf; do
     [ -e "$p" ] && TARGETS+=("$p")
 done
 
@@ -2096,12 +2096,12 @@ C='\033[36m'; G='\033[32m'; R='\033[31m'; Y='\033[33m'; D='\033[90m'; N='\033[0m
 
 BK_FILE="$1"
 if [ -z "$BK_FILE" ]; then
-    BK_FILE=$(ls -t /tmp/frenet-backup-*.tar.gz /root/frenet-backup-*.tar.gz 2>/dev/null | head -n1)
+    BK_FILE=$(ls -t /tmp/sanggar-backup-*.tar.gz /root/sanggar-backup-*.tar.gz 2>/dev/null | head -n1)
 fi
 
 if [ -z "$BK_FILE" ] || [ ! -f "$BK_FILE" ]; then
     echo -e "\n ${R}[!] File backup .tar.gz tidak ditemukan.${N}"
-    echo -e " ${D}Cara pakai: restore-tg /tmp/frenet-backup-xxxx.tar.gz${N}"
+    echo -e " ${D}Cara pakai: restore-tg /tmp/sanggar-backup-xxxx.tar.gz${N}"
     exit 1
 fi
 
@@ -2155,7 +2155,7 @@ chown -R nobody:nogroup /var/log/xray 2>/dev/null || true
 chmod 640 /var/log/xray/*.log 2>/dev/null || true
 rm -rf "$TMP_EXT"
 
-systemctl restart xray nginx dropbear ws frenet-iplimit 2>/dev/null
+systemctl restart xray nginx dropbear ws sanggar-iplimit 2>/dev/null
 echo -e "\n ${G}[OK] Restore selesai dari: ${Y}${BK_FILE}${N}"
 echo -e " ${D}------------------------------------------${N}"
 echo -e " Akun SSH  : ${G}${CNT_SSH} akun${N}"
@@ -2182,7 +2182,7 @@ TMP_DIR="/tmp/sg-pack-$$"
 OUT_FILE="/root/backup-sanggar/${FNAME}"
 
 mkdir -p "$TMP_DIR/etc" "$TMP_DIR/passwd" /root/backup-sanggar
-[ -d /etc/frenet ] && cp -a /etc/frenet "$TMP_DIR/etc/"
+[ -d /etc/sanggar ] && cp -a /etc/sanggar "$TMP_DIR/etc/"
 [ -d /etc/xray ] && cp -a /etc/xray "$TMP_DIR/etc/"
 [ -d /usr/local/etc/xray ] && mkdir -p "$TMP_DIR/usr/local/etc" && cp -a /usr/local/etc/xray "$TMP_DIR/usr/local/etc/"
 [ -d /etc/nginx/conf.d ] && mkdir -p "$TMP_DIR/etc/nginx" && cp -a /etc/nginx/conf.d "$TMP_DIR/etc/nginx/"
@@ -2221,10 +2221,10 @@ if [ -n "$LINK" ]; then
     echo -e " ${G}[OK] Berhasil backup ZIP ke Google Drive!${N}"
     echo -e "      File : ${Y}${FNAME}${N}"
     echo -e "      Link : ${C}${LINK}${N}"
-    echo "$(date '+%Y-%m-%d %H:%M:%S') | OK | ${FNAME} | ${LINK}" >> /var/log/frenet-backup.log
+    echo "$(date '+%Y-%m-%d %H:%M:%S') | OK | ${FNAME} | ${LINK}" >> /var/log/sanggar-backup.log
 else
     echo -e " ${R}[!] Gagal upload ke Google Drive:${N} ${RESP:-tidak ada respon}"
-    echo "$(date '+%Y-%m-%d %H:%M:%S') | FAIL | ${FNAME}" >> /var/log/frenet-backup.log
+    echo "$(date '+%Y-%m-%d %H:%M:%S') | FAIL | ${FNAME}" >> /var/log/sanggar-backup.log
     exit 1
 fi
 EOF
@@ -2263,7 +2263,7 @@ do_extract_restore() {
         return 1
     fi
 
-    local EXT_DIR="/tmp/frenet-restore-$$"
+    local EXT_DIR="/tmp/sanggar-restore-$$"
     mkdir -p "$EXT_DIR"
 
     if unzip -tq "$ARCHIVE" >/dev/null 2>&1; then
@@ -2321,7 +2321,7 @@ do_extract_restore() {
     chmod 640 /var/log/xray/*.log 2>/dev/null || true
     rm -rf "$EXT_DIR"
 
-    systemctl restart xray nginx dropbear ws frenet-iplimit 2>/dev/null
+    systemctl restart xray nginx dropbear ws sanggar-iplimit 2>/dev/null
     echo -e "\n ${G}[OK] Restore selesai! Semua akun SSH & Xray dipulihkan.${N}"
     echo -e " ${D}------------------------------------------${N}"
     echo -e " Akun SSH  : ${G}${CNT_SSH} akun${N}"
@@ -2331,7 +2331,7 @@ do_extract_restore() {
 }
 
 if [ -n "$1" ]; then
-    DL_FILE="/tmp/frenet-link-$$.zip"
+    DL_FILE="/tmp/sanggar-link-$$.zip"
     echo -e " ${C}[*] Mengunduh backup dari link...${N}"
     download_gdrive_link "$1" "$DL_FILE"
     do_extract_restore "$DL_FILE"
@@ -2354,7 +2354,7 @@ case $r_opt in
         echo ""
         read -p " Tempel Link Google Drive: " IN_LINK
         [ -z "$IN_LINK" ] && echo -e " ${R}[!] Link tidak boleh kosong.${N}" && exit 1
-        DL_FILE="/tmp/frenet-link-$$.zip"
+        DL_FILE="/tmp/sanggar-link-$$.zip"
         echo -e " ${C}[*] Mengunduh file dari link...${N}"
         download_gdrive_link "$IN_LINK" "$DL_FILE"
         do_extract_restore "$DL_FILE"
@@ -2391,7 +2391,7 @@ case $r_opt in
         fi
         ;;
     3|03)
-        mapfile -t LOCALS < <(ls -1t /root/backup-sanggar/*.zip /tmp/frenet-backup-*.tar.gz /root/frenet-backup-*.tar.gz 2>/dev/null)
+        mapfile -t LOCALS < <(ls -1t /root/backup-sanggar/*.zip /tmp/sanggar-backup-*.tar.gz /root/sanggar-backup-*.tar.gz 2>/dev/null)
         [ "${#LOCALS[@]}" -eq 0 ] && echo -e "\n ${Y}[!] Tidak ada file backup lokal.${N}" && exit 1
         idx=1
         for lf in "${LOCALS[@]}"; do
@@ -2410,8 +2410,8 @@ cat << 'EOF' > /usr/local/sbin/m-backup
 #!/bin/bash
 C='\033[36m'; G='\033[32m'; R='\033[31m'; Y='\033[33m'; D='\033[90m'; N='\033[0m'; B='\033[1m'
 CFG_TG="/etc/sanggar/tg-backup.conf"
-CRON_GD="/etc/cron.d/frenet-gdrive-backup"
-CRON_TG="/etc/cron.d/frenet-backup"
+CRON_GD="/etc/cron.d/sanggar-gdrive-backup"
+CRON_TG="/etc/cron.d/sanggar-backup"
 CONF_GD="/etc/sanggar/gdrive.conf"
 DEFAULT_GD_URL="https://script.google.com/macros/s/AKfycbxqQ-MNQPmfn_DCwGmBFRC8WHrG-i6W-_qioSzhNYKcmvBBVNkdBSrPOJ9OM5ssXcQCig/exec"
 pr(){ echo ""; read -n 1 -s -r -p "Tekan tombol apa saja untuk kembali..."; echo ""; }
@@ -2439,7 +2439,7 @@ menu_telegram() {
 
         ST_BK="${R}◯ Belum diset${N}"; [ -n "$B_TOKEN" ] && [ -n "$B_CHAT" ] && ST_BK="${G}⬤ ID:${B_CHAT}${N}"
         ST_AK="${R}◯ Belum diset${N}"; [ -n "$A_TOKEN" ] && [ -n "$A_CHAT" ] && ST_AK="${G}⬤ ID:${A_CHAT}${N}"
-        ST_BOT="${R}◯ OFF${N}"; systemctl is-active --quiet frenet-tg-bot 2>/dev/null && ST_BOT="${G}⬤ ON${N}"
+        ST_BOT="${R}◯ OFF${N}"; systemctl is-active --quiet sanggar-tg-bot 2>/dev/null && ST_BOT="${G}⬤ ON${N}"
         AUTO_ST="${G}AKTIF${N}"; [ "${AKUN_AUTO_NOTIF:-1}" = "0" ] && AUTO_ST="${Y}NONAKTIF${N}"
 
         clear
@@ -2477,7 +2477,7 @@ menu_telegram() {
                 [ -n "$IN_AT" ] && AKUN_BOT_TOKEN="$IN_AT"
                 if [ -n "$AKUN_CHAT_ID" ] && [ -n "$AKUN_BOT_TOKEN" ]; then
                     save_conf
-                    systemctl restart frenet-tg-bot >/dev/null 2>&1 || true
+                    systemctl restart sanggar-tg-bot >/dev/null 2>&1 || true
                     echo -e "\n ${G}[OK] Tersimpan & Bot di-restart!${N}"
                 else
                     echo -e "\n ${R}[!] Gagal simpan.${N}"
@@ -2492,10 +2492,10 @@ menu_telegram() {
                 pr ;;
             6|06)
                 clear
-                systemctl enable frenet-tg-bot >/dev/null 2>&1 || true
-                systemctl restart frenet-tg-bot >/dev/null 2>&1 || true
+                systemctl enable sanggar-tg-bot >/dev/null 2>&1 || true
+                systemctl restart sanggar-tg-bot >/dev/null 2>&1 || true
                 sleep 1
-                systemctl is-active --quiet frenet-tg-bot && echo -e "\n ${G}[OK] Bot Menu Akun aktif!${N}" || echo -e "\n ${R}[!] Bot gagal jalan.${N}"
+                systemctl is-active --quiet sanggar-tg-bot && echo -e "\n ${G}[OK] Bot Menu Akun aktif!${N}" || echo -e "\n ${R}[!] Bot gagal jalan.${N}"
                 pr ;;
             0|00|x|X) return ;;
         esac
@@ -2513,7 +2513,7 @@ while true; do
     else
         ST_AUTO="${R}◯ NONAKTIF${N}"
     fi
-    LAST_LOG=$(tail -n 1 /var/log/frenet-backup.log 2>/dev/null)
+    LAST_LOG=$(tail -n 1 /var/log/sanggar-backup.log 2>/dev/null)
     [ -z "$LAST_LOG" ] && LAST_LOG="-"
 
     echo -e "\n ${B}${C}BACKUP & RESTORE GOOGLE DRIVE${N}"
@@ -2590,7 +2590,7 @@ while true; do
 done
 EOF
 
-cat << 'EOF' > /usr/local/sbin/frenet-tg-bot
+cat << 'EOF' > /usr/local/sbin/sanggar-tg-bot
 #!/usr/bin/env python3
 import os, re, time, json, subprocess, urllib.request, urllib.parse
 
@@ -2900,7 +2900,7 @@ else
     printf "  ${R}○${N} %-16s ${R}OFF${N}\n" "ssh/sshd"
 fi
 
-for svc in dropbear ws nginx xray frenet-iplimit frenet-slowdns cron; do
+for svc in dropbear ws nginx xray sanggar-iplimit sanggar-slowdns cron; do
     if systemctl is-active --quiet "$svc" 2>/dev/null; then
         printf "  ${G}●${N} %-16s ${G}ACTIVE${N}\n" "$svc"
     else
@@ -3093,7 +3093,7 @@ RAM_BEFORE=$(free -m | awk '/Mem:/ {print $3}')
 sync
 echo 3 > /proc/sys/vm/drop_caches 2>/dev/null || true
 
-for lg in /var/log/xray/access.log /var/log/xray/error.log /var/log/nginx/access.log /var/log/nginx/error.log /var/log/frenet-backup.log; do
+for lg in /var/log/xray/access.log /var/log/xray/error.log /var/log/nginx/access.log /var/log/nginx/error.log /var/log/sanggar-backup.log; do
     [ -f "$lg" ] && truncate -s 0 "$lg" 2>/dev/null || true
 done
 chown -R nobody:nogroup /var/log/xray 2>/dev/null || true
@@ -3318,7 +3318,7 @@ pr(){ echo ""; read -n 1 -s -r -p "Tekan tombol apa saja untuk kembali..."; echo
 while true; do
     clear
     ST_SDNS="${R}OFF${N}"
-    systemctl is-active --quiet frenet-slowdns 2>/dev/null && ST_SDNS="${G}ON${N}"
+    systemctl is-active --quiet sanggar-slowdns 2>/dev/null && ST_SDNS="${G}ON${N}"
     DOM_CUR=$(tr -d '[:space:]' < /etc/xray/domain 2>/dev/null)
     NS_CUR="-"
     [ -f /etc/sanggar/slowdns/slowdns.conf ] && source /etc/sanggar/slowdns/slowdns.conf && NS_CUR="${NS_DOM:--}"
@@ -3344,14 +3344,14 @@ while true; do
         3|03) clear; fix-domain; pr ;;
         4|04)
             clear
-            systemctl restart frenet-slowdns 2>/dev/null
+            systemctl restart sanggar-slowdns 2>/dev/null
             echo -e "\n ${G}[OK] Service SlowDNS di-restart.${N}"
             pr
             ;;
         5|05)
             clear
-            systemctl stop frenet-slowdns 2>/dev/null
-            systemctl disable frenet-slowdns 2>/dev/null
+            systemctl stop sanggar-slowdns 2>/dev/null
+            systemctl disable sanggar-slowdns 2>/dev/null
             echo -e "\n ${Y}[OK] Service SlowDNS dimatikan.${N}"
             pr
             ;;
@@ -3630,7 +3630,7 @@ while true; do
         6|06) clear; xp; sleep 1 ;;
         7|07) clear; m-backup ;;
         8|08) clear; fix-xray; read -p " Enter..." ;;
-        9|09) systemctl restart dropbear ws nginx xray frenet-slowdns 2>/dev/null; sleep 1 ;;
+        9|09) systemctl restart dropbear ws nginx xray sanggar-slowdns 2>/dev/null; sleep 1 ;;
         10) clear; cek-port; read -p " Enter..." ;;
         11) clear; cek-bw; read -p " Enter..." ;;
         12) clear; m-reboot ;;
@@ -3644,7 +3644,7 @@ EOF
 # ==========================================================
 # 13. SYSTEMD SERVICE, PERMISSIONS, UFW & CRON
 # ==========================================================
-cat << 'EOF' > /etc/systemd/system/frenet-iplimit.service
+cat << 'EOF' > /etc/systemd/system/sanggar-iplimit.service
 [Unit]
 Description=Sanggar FRENET SSH IP Limit & Auto Lock/Unlock (5 Menit)
 After=network.target dropbear.service ssh.service xray.service
@@ -3674,14 +3674,14 @@ RestartSec=5
 WantedBy=multi-user.target
 EOF
 
-cat << 'EOF' > /etc/systemd/system/frenet-tg-bot.service
+cat << 'EOF' > /etc/systemd/system/sanggar-tg-bot.service
 [Unit]
 Description=Sanggar VIP Telegram Account & Menu Bot
 After=network.target
 
 [Service]
 Type=simple
-ExecStart=/usr/bin/python3 /usr/local/sbin/frenet-tg-bot
+ExecStart=/usr/bin/python3 /usr/local/sbin/sanggar-tg-bot
 Restart=always
 RestartSec=3
 
@@ -3689,19 +3689,19 @@ RestartSec=3
 WantedBy=multi-user.target
 EOF
 
-chmod +x /usr/local/sbin/{ssh-conn-list,frenet-tg-bot,add-ssh,trial-ssh,del-ssh,renew-ssh,cek-ssh,member-ssh,lock-ssh,unlock-ssh,limit-ssh-ip,add-vmess,add-vless,add-trojan,trial-vmess,trial-vless,trial-trojan,del-v2ray,del-trojan,lock-xray,unlock-xray,renew-v2ray,renew-trojan,cek-v2ray,member-v2ray,member-trojan,setup-slowdns,cek-slowdns,fix-domain,fix-banner,fix-xray,backup-gdrive,restore-gdrive,backup-tg,restore-tg,m-backup,cek-port,cek-bw,clean-ram,m-reboot,send-nota-tg,send-akun-rekap,xray-helper,set-ssh-limit,set-xray-quota,limit-xray-quota,reset-xray-quota,xp,sanggar-ui,m-ssh,m-v2ray,m-trojan,m-slowdns,m-scan,menu}
+chmod +x /usr/local/sbin/{ssh-conn-list,sanggar-tg-bot,add-ssh,trial-ssh,del-ssh,renew-ssh,cek-ssh,member-ssh,lock-ssh,unlock-ssh,limit-ssh-ip,add-vmess,add-vless,add-trojan,trial-vmess,trial-vless,trial-trojan,del-v2ray,del-trojan,lock-xray,unlock-xray,renew-v2ray,renew-trojan,cek-v2ray,member-v2ray,member-trojan,setup-slowdns,cek-slowdns,fix-domain,fix-banner,fix-xray,backup-gdrive,restore-gdrive,backup-tg,restore-tg,m-backup,cek-port,cek-bw,clean-ram,m-reboot,send-nota-tg,send-akun-rekap,xray-helper,set-ssh-limit,set-xray-quota,limit-xray-quota,reset-xray-quota,xp,sanggar-ui,m-ssh,m-v2ray,m-trojan,m-slowdns,m-scan,menu}
 ln -sf /usr/local/sbin/menu /usr/bin/menu
 ln -sf /usr/local/sbin/restore-gdrive /usr/local/sbin/restore-link
 
 systemctl daemon-reload
-systemctl enable frenet-iplimit frenet-quota frenet-tg-bot && systemctl restart frenet-iplimit frenet-quota frenet-tg-bot
+systemctl enable sanggar-iplimit frenet-quota sanggar-tg-bot && systemctl restart sanggar-iplimit frenet-quota sanggar-tg-bot
 
 SSH_PORT_CUR=$(ss -tulpn 2>/dev/null | awk '/sshd/ {print $5}' | sed 's/.*://' | head -n1)
 [ -n "$SSH_PORT_CUR" ] && ufw allow "${SSH_PORT_CUR}/tcp"
 ufw allow 22/tcp && ufw allow 80/tcp && ufw allow 443/tcp && ufw allow 109/tcp && ufw allow 143/tcp && ufw allow 5300/udp && ufw --force enable
 
 echo "0 0 * * * root /usr/local/sbin/xp >/dev/null 2>&1" > /etc/cron.d/frenet-xp
-echo "0 2 * * * root /usr/local/sbin/backup-gdrive >/dev/null 2>&1" > /etc/cron.d/frenet-gdrive-backup
+echo "0 2 * * * root /usr/local/sbin/backup-gdrive >/dev/null 2>&1" > /etc/cron.d/sanggar-gdrive-backup
 systemctl restart cron
 
 exec /usr/local/sbin/menu
