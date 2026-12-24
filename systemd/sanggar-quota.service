@@ -1,0 +1,12 @@
+[Unit]
+Description=Sanggar SANGGAR Xray Quota Auto-Lock Watcher
+After=network.target xray.service
+
+[Service]
+Type=simple
+ExecStart=/bin/bash -c 'while true; do /usr/local/sbin/limit-xray-quota >/dev/null 2>&1; sleep 30; done'
+Restart=always
+RestartSec=5
+
+[Install]
+WantedBy=multi-user.target

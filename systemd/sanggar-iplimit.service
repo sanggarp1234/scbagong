@@ -1,0 +1,12 @@
+[Unit]
+Description=Sanggar SANGGAR SSH IP Limit & Auto Lock/Unlock (5 Menit)
+After=network.target dropbear.service ssh.service xray.service
+
+[Service]
+Type=simple
+ExecStart=/bin/bash -c 'while true; do /usr/local/sbin/limit-ssh-ip >/dev/null 2>&1; sleep 5; done'
+Restart=always
+RestartSec=3
+
+[Install]
+WantedBy=multi-user.target

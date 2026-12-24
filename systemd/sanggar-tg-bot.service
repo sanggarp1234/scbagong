@@ -1,0 +1,12 @@
+[Unit]
+Description=Sanggar VIP Telegram Account & Menu Bot
+After=network.target
+
+[Service]
+Type=simple
+ExecStart=/usr/bin/python3 /usr/local/sbin/sanggar-tg-bot
+Restart=always
+RestartSec=3
+
+[Install]
+WantedBy=multi-user.target
