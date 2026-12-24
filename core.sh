@@ -7,7 +7,7 @@ if [ "$(id -u)" -ne 0 ]; then
 fi
 
 # ==========================================================
-# SANGGAR FRENET - FULL SERVER INSTALLER & MANAGEMENT SCRIPT
+# SANGGAR VIP - FULL SERVER INSTALLER & MANAGEMENT SCRIPT
 # ==========================================================
 
 read -p " Subdomain VPS: " DOMAIN
@@ -465,7 +465,7 @@ NOTA_MSG=$(cat << TXT
 -» AKTIF : ${AKTIF}
 -» TGL EXP : ${TGL_EXP}
 ◇-------------------------------------◇
-.::. SANGGAR FRENET .::.
+.::. SANGGAR VIP .::.
 TXT
 )
 
@@ -519,7 +519,7 @@ done
 
 MSG=$(cat << TXT
 ◇-------------------------------------◇
-REKAP DATA AKUN SANGGAR FRENET
+REKAP DATA AKUN SANGGAR VIP
 ◇-------------------------------------◇
 IP VPS : ${IPVPS:-unknown}
 Domain : ${DOM:-localhost}
@@ -2340,7 +2340,7 @@ if [ -n "$1" ]; then
 fi
 
 clear
-echo -e "\n ${B}${C}RESTORE DATA SANGGAR FRENET${N}"
+echo -e "\n ${B}${C}RESTORE DATA SANGGAR VIP${N}"
 echo -e " ${D}------------------------------------------${N}"
 echo -e " ${C}[01]${N} Tempel Link Google Drive (Direct URL)"
 echo -e " ${C}[02]${N} Pilih dari Folder Google Drive"
@@ -2649,7 +2649,7 @@ def get_header():
     tr_c = len([x for x in xray_files if x.startswith("trojan-")])
     return (
         "◇-------------------------------------◇\n"
-        "PANEL BOT SANGGAR FRENET\n"
+        "PANEL BOT SANGGAR VIP\n"
         "◇-------------------------------------◇\n"
         f"Domain : {dom}\n"
         f"Akun   : SSH:{ssh_c} | VM:{vm_c} | VL:{vl_c} | TR:{tr_c}\n"
@@ -3113,7 +3113,7 @@ EOF
 cat << 'EOF' > /usr/local/sbin/m-reboot
 #!/bin/bash
 C='\033[36m'; G='\033[32m'; R='\033[31m'; Y='\033[33m'; D='\033[90m'; N='\033[0m'; B='\033[1m'
-CRON_RB="/etc/cron.d/frenet-reboot"
+CRON_RB="/etc/cron.d/sanggar-reboot"
 pr(){ echo ""; read -p " Enter..."; }
 
 while true; do
@@ -3380,7 +3380,7 @@ NC='\033[0m'
 scan_domain() {
     clear
     echo -e "${C_CYAN}╭────────────────────────────────────────╮${NC}"
-    echo -e "${C_CYAN}│   FRENET SCAN DOMAIN, BUG & SUBDO     │${NC}"
+    echo -e "${C_CYAN}│   SANGGAR SCAN DOMAIN, BUG & SUBDO     │${NC}"
     echo -e "${C_CYAN}╰────────────────────────────────────────╯${NC}"
     echo -ne "${C_WHITE} Masukkan Domain / Bug (tanpa https://): ${NC}"
     read -r TARGET
@@ -3466,9 +3466,9 @@ scan_domain() {
 info_admin() {
     clear
     echo -e "${C_CYAN}╭────────────────────────────────────────╮${NC}"
-    echo -e "${C_CYAN}│       INFO ADMIN SANGGAR FRENET       │${NC}"
+    echo -e "${C_CYAN}│       INFO ADMIN SANGGAR VIP       │${NC}"
     echo -e "${C_CYAN}╰────────────────────────────────────────╯${NC}"
-    echo -e "${C_WHITE} ⬤ Brand       :${NC} ${C_GREEN}SANGGAR FRENET / VIP${NC}"
+    echo -e "${C_WHITE} ⬤ Brand       :${NC} ${C_GREEN}SANGGAR VIP${NC}"
     echo -e "${C_WHITE} ⬤ WhatsApp    :${NC} ${C_CYAN}083100661823${NC}"
     echo -e "${C_WHITE} ⬤ Link WA     :${NC} https://wa.me/6283100661823"
     echo -e "${C_WHITE} ⬤ Website     :${NC} ${C_YELLOW}https://www.sanggarr.my.id/${NC}"
@@ -3482,7 +3482,7 @@ info_admin() {
 while true; do
     clear
     echo -e "${C_CYAN}╭────────────────────────────────────────╮${NC}"
-    echo -e "${C_CYAN}│          [14] FRENET SCANNER          │${NC}"
+    echo -e "${C_CYAN}│          [14] SANGGAR SCANNER          │${NC}"
     echo -e "${C_CYAN}╰────────────────────────────────────────╯${NC}"
     echo -e "  ${C_GREEN}[01]${C_WHITE} Scan Domain (200 OK & Subdomain)${NC}"
     echo -e "  ${C_GREEN}[02]${C_WHITE} Info Admin & Website Sanggar${NC}"
@@ -3646,7 +3646,7 @@ EOF
 # ==========================================================
 cat << 'EOF' > /etc/systemd/system/sanggar-iplimit.service
 [Unit]
-Description=Sanggar FRENET SSH IP Limit & Auto Lock/Unlock (5 Menit)
+Description=Sanggar SANGGAR SSH IP Limit & Auto Lock/Unlock (5 Menit)
 After=network.target dropbear.service ssh.service xray.service
 
 [Service]
@@ -3659,9 +3659,9 @@ RestartSec=3
 WantedBy=multi-user.target
 EOF
 
-cat << 'EOF' > /etc/systemd/system/frenet-quota.service
+cat << 'EOF' > /etc/systemd/system/sanggar-quota.service
 [Unit]
-Description=Sanggar FRENET Xray Quota Auto-Lock Watcher
+Description=Sanggar SANGGAR Xray Quota Auto-Lock Watcher
 After=network.target xray.service
 
 [Service]
@@ -3694,13 +3694,13 @@ ln -sf /usr/local/sbin/menu /usr/bin/menu
 ln -sf /usr/local/sbin/restore-gdrive /usr/local/sbin/restore-link
 
 systemctl daemon-reload
-systemctl enable sanggar-iplimit frenet-quota sanggar-tg-bot && systemctl restart sanggar-iplimit frenet-quota sanggar-tg-bot
+systemctl enable sanggar-iplimit sanggar-quota sanggar-tg-bot && systemctl restart sanggar-iplimit sanggar-quota sanggar-tg-bot
 
 SSH_PORT_CUR=$(ss -tulpn 2>/dev/null | awk '/sshd/ {print $5}' | sed 's/.*://' | head -n1)
 [ -n "$SSH_PORT_CUR" ] && ufw allow "${SSH_PORT_CUR}/tcp"
 ufw allow 22/tcp && ufw allow 80/tcp && ufw allow 443/tcp && ufw allow 109/tcp && ufw allow 143/tcp && ufw allow 5300/udp && ufw --force enable
 
-echo "0 0 * * * root /usr/local/sbin/xp >/dev/null 2>&1" > /etc/cron.d/frenet-xp
+echo "0 0 * * * root /usr/local/sbin/xp >/dev/null 2>&1" > /etc/cron.d/sanggar-xp
 echo "0 2 * * * root /usr/local/sbin/backup-gdrive >/dev/null 2>&1" > /etc/cron.d/sanggar-gdrive-backup
 systemctl restart cron
 
