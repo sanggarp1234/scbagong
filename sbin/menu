@@ -1,0 +1,33 @@
+#!/bin/bash
+C='\033[36m'; Y='\033[33m'; R='\033[31m'; W='\033[97m'; D='\033[90m'; N='\033[0m'; B='\033[1m'
+
+while true; do
+    /usr/local/sbin/sanggar-ui
+    printf " ${C}[01]${N} ${W}%-16s${N} ${C}[08]${N} ${W}%s${N}\n" "SSH Websocket" "Fix Xray & Nginx"
+    printf " ${C}[02]${N} ${W}%-16s${N} ${C}[09]${N} ${W}%s${N}\n" "VMess & VLESS" "Restart Servis"
+    printf " ${C}[03]${N} ${W}%-16s${N} ${C}[10]${N} ${W}%s${N}\n" "Trojan WS" "Info Port & SSL"
+    printf " ${C}[04]${N} ${W}%-16s${N} ${C}[11]${N} ${W}%s${N}\n" "SlowDNS & Domain" "Cek Online & BW"
+    printf " ${C}[05]${N} ${W}%-16s${N} ${C}[12]${N} ${W}%s${N}\n" "Ganti Banner" "Auto-Reboot & RAM"
+    printf " ${C}[06]${N} ${W}%-16s${N} ${Y}[13]${N} ${W}%s${N}\n" "Hapus Expired" "Refresh IP VPS"
+    printf " ${C}[07]${N} ${W}%-16s${N} ${C}[14]${N} ${W}%s${N}\n" "Backup & Restore" "Scan Sanggar"
+    printf " ${R}[00]${N} ${W}%-16s${N}\n" "Keluar"
+    echo -e " ${D}────────────────────────────────────────────${N}"
+    echo -ne "\n ${B}${C}Menu ›${N} "; read -r opt
+    case $opt in
+        1|01) clear; m-ssh ;;
+        2|02) clear; m-v2ray ;;
+        3|03) clear; m-trojan ;;
+        4|04) clear; m-slowdns ;;
+        5|05) clear; fix-banner; read -p " Enter..." ;;
+        6|06) clear; xp; sleep 1 ;;
+        7|07) clear; m-backup ;;
+        8|08) clear; fix-xray; read -p " Enter..." ;;
+        9|09) systemctl restart dropbear ws nginx xray sanggar-slowdns 2>/dev/null; sleep 1 ;;
+        10) clear; cek-port; read -p " Enter..." ;;
+        11) clear; m-cek-online; echo ""; cek-bw; read -p " Enter..." ;;
+        12) clear; m-reboot ;;
+        13) rm -f /etc/sanggar-net.cache; sleep 1 ;;
+        14) clear; m-scan ;;
+        0|00|x|X) clear; exit 0 ;;
+    esac
+done

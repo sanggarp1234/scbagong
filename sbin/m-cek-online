@@ -1,0 +1,96 @@
+#!/bin/bash
+set -u
+C='\033[36m'; G='\033[32m'; Y='\033[33m'; R='\033[31m'; D='\033[90m'; N='\033[0m'; B='\033[1m'
+DB_SSH="/etc/sanggar/ssh"
+LOCK_DIR="/etc/sanggar/lock"
+LOG="/var/log/xray/access.log"
+[ ! -s "$LOG" ] && [ -s "/tmp/xray-access.log" ] && LOG="/tmp/xray-access.log"
+NOW_TS=$(date +%s)
+
+get_lim() {
+  local f="$DB_SSH/${1}.db"
+  [ -f "$f" ] && awk -F'|' '{print ($4==""?2:$4)}' "$f" || echo "-"
+}
+get_lock() {
+  local u="$1" lf="$LOCK_DIR/${1}.lock" st
+  st=$(passwd -S "$u" 2>/dev/null | awk '{print $2}')
+  if [ -f "$lf" ]; then
+    local rem=$(( $(cat "$lf" 2>/dev/null || echo 0) - NOW_TS ))
+    [ "$rem" -gt 0 ] && echo "LOCK(${rem}s)" || echo "UNLOCKING"
+  elif [[ "$st" == L* ]]; then
+    echo "LOCKED"
+  else
+    echo "OK"
+  fi
+}
+
+echo -e "\n ${B}${C}SSH MULTI-SESI AKTIF${N}"
+echo -e " ${D}--------------------------------------------------------------------${N}"
+printf " ${B}%-12s %-5s %-6s %-26s %-10s${N}\n" "USER" "SESI" "LIMIT" "IP LOGIN (UNIK)" "STATUS"
+echo -e " ${D}--------------------------------------------------------------------${N}"
+
+RAW_SSH=$(
+  if [ -x /usr/local/sbin/ssh-conn-list ]; then
+    /usr/local/sbin/ssh-conn-list 2>/dev/null | awk 'NF>=2{pid=$1; u=$2; ip=($3==""?"active":$3); print u"|"pid"|"ip}'
+  fi
+  ps -eo pid,user,args --no-headers 2>/dev/null | awk '
+    /sshd: .*@pts|sshd: .*\[accepted\]|dropbear/ && $2!="root" && $2!="sshd" {
+      ip="-";
+      for(i=1;i<=NF;i++) if($i ~ /^[0-9]+\.[0-9]+\.[0-9]+\.[0-9]+$/){ip=$i; break}
+      print $2"|"$1"|"ip
+    }'
+)
+
+TOT_U=0; TOT_S=0
+if [ -n "$RAW_SSH" ]; then
+  while IFS='|' read -r u pids ips; do
+    [ -z "$u" ] && continue
+    cnt=$(echo "$pids" | tr ',' '\n' | sed '/^$/d' | wc -l)
+    lim=$(get_lim "$u")
+    lk=$(get_lock "$u")
+    col="$G"; [ "$lim" != "-" ] && [ "$cnt" -gt "$lim" ] && col="$R"
+    printf " ${col}%-12s %-5s %-6s %-26s %-10s${N}\n" "$u" "$cnt" "$lim" "${ips:0:26}" "$lk"
+    TOT_U=$((TOT_U + 1)); TOT_S=$((TOT_S + cnt))
+  done < <(echo "$RAW_SSH" | awk -F'|' '
+    !seen[$1"|"$2]++ {
+      if ($3!="" && $3!="active" && $3!="-" && !ipseen[$1"|"$3]++)
+        ipmap[$1]=(ipmap[$1]==""?$3:ipmap[$1]","$3)
+      pidmap[$1]=(pidmap[$1]==""?$2:pidmap[$1]","$2)
+    }
+    END { for (u in pidmap) print u"|"pidmap[u]"|"ipmap[u] }
+  ' | sort)
+fi
+echo -e " ${D}--------------------------------------------------------------------${N}"
+echo -e " Total SSH : ${G}${TOT_U}${N} akun | ${Y}${TOT_S}${N} sesi (merah = over limit)"
+
+echo -e "\n ${B}${C}XRAY SESI / IP AKTIF (5M)${N}"
+echo -e " ${D}--------------------------------------------------------------------${N}"
+XU=0; XI=0
+if [ -s "$LOG" ]; then
+  TMP_X=$(mktemp)
+  awk '
+    /email:/ {
+      ip=""; u="";
+      for (i=1; i<=NF; i++) {
+        if ($i=="from") { split($(i+1), p, ":"); ip=p[1]; }
+        if ($i ~ /^email:/) { u=$i; sub(/^email:/, "", u); }
+      }
+      if (u!="" && ip!="" && ip!="127.0.0.1" && !seen[u"|"ip]++) {
+        ips[u]=(ips[u]==""?ip:ips[u]", "ip); c[u]++;
+      }
+    }
+    END {
+      n=0; s=0;
+      for (u in ips) { printf " %-14s IP: %s\n", u, ips[u]; n++; s+=c[u]; }
+      printf "SUM|%d|%d\n", n, s;
+    }
+  ' "$LOG" > "$TMP_X"
+  grep -v '^SUM|' "$TMP_X" || true
+  read -r _ XU XI < <(awk -F'|' '/^SUM\|/{print}' "$TMP_X" | tail -n1)
+  rm -f "$TMP_X"
+fi
+echo -e " ${D}--------------------------------------------------------------------${N}"
+echo -e " Total Xray: ${G}${XU:-0}${N} akun | ${Y}${XI:-0}${N} IP unik"
+[ "${XU:-0}" -eq 0 ] && echo -e " ${D}Note: access log Xray kosong (\"access\": \"\").${N}"
+
+[ -x /usr/local/sbin/cek-v2ray ] && /usr/local/sbin/cek-v2ray | grep -v 'client.*127\.0\.0\.1' || true
