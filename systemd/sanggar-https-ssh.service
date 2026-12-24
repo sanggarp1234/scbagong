@@ -1,0 +1,12 @@
+[Unit]
+Description=Sanggar HTTPS SSH CONNECT Proxy
+After=network.target
+
+[Service]
+Type=simple
+ExecStart=/usr/bin/python3 /usr/local/bin/sanggar-https-ssh.py
+Restart=always
+RestartSec=2
+
+[Install]
+WantedBy=multi-user.target

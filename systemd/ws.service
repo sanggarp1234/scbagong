@@ -1,0 +1,10 @@
+[Unit]
+Description=Sanggar WS
+After=network.target dropbear.service
+[Service]
+ExecStart=/usr/bin/python3 /usr/local/bin/ws-ssh.py
+Restart=always
+RestartSec=2
+LimitNOFILE=1048576
+[Install]
+WantedBy=multi-user.target
