@@ -12,6 +12,19 @@ while read -r pid uid comm; do
 done < <(ps -eo pid=,uid=,comm=)
 [ "${#PU[@]}" -eq 0 ] && exit 0
 
+is_outbound_noise() {
+  local ip="$1" port="$2"
+  case "$ip" in
+    8.8.8.8|8.8.4.4|1.1.1.1|1.0.0.1|9.9.9.9) return 0 ;;
+    142.250.*|142.251.*|172.217.*|172.253.*|216.58.*|35.186.*|35.213.*|57.144.*|104.16.*|104.17.*|104.20.*|162.158.*|172.64.*|172.67.*|23.54.*|101.47.*|147.136.*|182.161.*|2.17.*) return 0 ;;
+  esac
+  # Filter trafik egress umum port 443/80/53 kecuali memang port masuk SSH/WS
+  if [ "$port" = "443" ] || [ "$port" = "80" ] || [ "$port" = "53" ]; then
+    return 0
+  fi
+  return 1
+}
+
 while read -r _ _ local_ep peer proc; do
   [[ "$proc" =~ pid=([0-9]+) ]] || continue
   pid="${BASH_REMATCH[1]}"
@@ -21,8 +34,15 @@ while read -r _ _ local_ep peer proc; do
   port="${peer##*:}"
   ip="${peer%:*}"
   ip="${ip#[}"; ip="${ip%]}"; ip="${ip#::ffff:}"
-  if [ "$ip" = "127.0.0.1" ] && [ -s "$MAPDIR/$port" ]; then
-    ip=$(head -c 64 "$MAPDIR/$port" | tr -d '[:space:]')
+
+  if [ "$ip" = "127.0.0.1" ]; then
+    if [ -s "$MAPDIR/$port" ]; then
+      ip=$(head -c 64 "$MAPDIR/$port" | tr -d '[:space:]')
+    elif [ "$lport" != "22" ] && [ "$lport" != "109" ] && [ "$lport" != "143" ]; then
+      continue
+    fi
   fi
+
+  is_outbound_noise "$ip" "$port" && continue
   echo "$pid $U $ip"
 done < <(ss -Htnp state established 2>/dev/null | grep -E '"(dropbear|sshd|sshd-session)"')
