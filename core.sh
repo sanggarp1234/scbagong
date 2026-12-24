@@ -3202,76 +3202,9 @@ EOF
 # ==========================================================
 # 12. UI UTAMA & SUBMENU
 # ==========================================================
-cat << 'EOF' > /usr/local/sbin/frenet-ui
-#!/bin/bash
-C='\033[36m'; G='\033[32m'; Y='\033[33m'; R='\033[31m'; W='\033[97m'; D='\033[90m'; N='\033[0m'; B='\033[1m'
-
-[ -f /etc/frenet-net.cache ] && source /etc/frenet-net.cache
-
-SYS_NAME=$(awk -F= '/^ID=/{gsub(/"/, "", $2); print $2}' /etc/os-release 2>/dev/null)
-[ -z "$SYS_NAME" ] && SYS_NAME="ubuntu"
-
-RAM_USED=$(free -m 2>/dev/null | awk '/Mem:/ {print $3}')
-RAM_TOT=$(free -m 2>/dev/null | awk '/Mem:/ {print $2}')
-[ -z "$RAM_USED" ] && RAM_USED=0; [ -z "$RAM_TOT" ] && RAM_TOT=0
-
-UP_TIME=$(uptime -p 2>/dev/null | sed 's/^up //; s/ hours/h/; s/ hour/h/; s/ minutes/m/; s/ minute/m/; s/,//g')
-[ -z "$UP_TIME" ] && UP_TIME=$(awk '{printf "%dm", int($1/60)}' /proc/uptime 2>/dev/null)
-
-DOM=$(tr -d '[:space:]' < /etc/xray/domain 2>/dev/null)
-[ -z "$DOM" ] && DOM=$(tr -d '[:space:]' < /root/domain 2>/dev/null)
-[ -z "$DOM" ] && DOM="localhost"
-[ -z "$IPVPS" ] && IPVPS=$(hostname -I 2>/dev/null | awk '{print $1}')
-
-svc_st() {
-    local s1="$1" s2="${2:-}"
-    if systemctl is-active --quiet "$s1" 2>/dev/null || { [ -n "$s2" ] && systemctl is-active --quiet "$s2" 2>/dev/null; }; then
-        printf "${G}⬤ %s${N}" "$3"
-    else
-        printf "${R}◯ %s${N}" "$3"
-    fi
-}
-
-count_proto() {
-    local pat="$1" dir="$2" c=0
-    [ -d "$dir" ] && c=$(find "$dir" -maxdepth 2 -type f -name "$pat" 2>/dev/null | wc -l)
-    [ "$c" -eq 0 ] && [ -d /etc/frenet ] && c=$(find /etc/frenet -maxdepth 2 -type f -name "$pat" 2>/dev/null | wc -l)
-    echo "$c"
-}
-
-CNT_SSH=$(count_proto "*.db" "/etc/frenet/ssh")
-[ "$CNT_SSH" -eq 0 ] && CNT_SSH=$(awk -F: '$3 >= 1000 && $1 != "nobody" {c++} END {print c+0}' /etc/passwd 2>/dev/null)
-CNT_VLESS=$(count_proto "*vless*" "/etc/frenet/xray")
-CNT_VMESS=$(count_proto "*vmess*" "/etc/frenet/xray")
-CNT_TRJAN=$(count_proto "*trojan*" "/etc/frenet/xray")
-
-BW_TODAY="0.00 MiB"
-if command -v vnstat >/dev/null 2>&1; then
-    t_val=$(vnstat --oneline 2>/dev/null | awk -F';' '{print $4}' | xargs)
-    [ -n "$t_val" ] && BW_TODAY="$t_val"
-fi
-
-clear
-echo ""
-echo -e " ${B}${C}SANGGAR FRENET${N}"
-echo -e " ${D}────────────────────────────${N}"
-printf " ${W}%-8s${N}: %s\n" "IP VPS" "$IPVPS"
-printf " ${W}%-8s${N}: %s\n" "Domain" "$DOM"
-printf " ${W}%-8s${N}: %s (%s/%s MiB)\n" "System" "$SYS_NAME" "$RAM_USED" "$RAM_TOT"
-printf " ${W}%-8s${N}: %s\n" "Uptime" "$UP_TIME"
-printf " ${W}%-8s${N}: %s\n" "Traffic" "$BW_TODAY"
-echo -e " ${D}────────────────────────────${N}"
-printf " "
-svc_st "dropbear" "" "DROP"; printf "   "
-svc_st "ws" "" "WS"; printf "   "
-svc_st "nginx" "" "NGX"; printf "   "
-svc_st "xray" "" "XRAY"
-echo ""
-printf " ${Y}SSH:%s${N}  ${Y}VMess:%s${N}  ${Y}VLESS:%s${N}  ${Y}Trojan:%s${N}\n" "$CNT_SSH" "$CNT_VMESS" "$CNT_VLESS" "$CNT_TRJAN"
-echo -e " ${D}────────────────────────────${N}"
-EOF
-ln -sf /usr/local/sbin/frenet-ui /usr/bin/welcome
-chmod +x /usr/local/sbin/frenet-ui /usr/bin/welcome
+# frenet-ui digantikan oleh sanggar-ui
+ln -sf /usr/local/sbin/sanggar-ui /usr/bin/welcome
+chmod +x /usr/local/sbin/sanggar-ui /usr/bin/welcome
 sed -i '/^welcome$/d' ~/.bashrc
 grep -q '/usr/local/sbin/menu' ~/.bashrc || echo '[[ $- == *i* && -x /usr/local/sbin/menu ]] && /usr/local/sbin/menu' >> ~/.bashrc
 
@@ -3756,7 +3689,7 @@ RestartSec=3
 WantedBy=multi-user.target
 EOF
 
-chmod +x /usr/local/sbin/{ssh-conn-list,frenet-tg-bot,add-ssh,trial-ssh,del-ssh,renew-ssh,cek-ssh,member-ssh,lock-ssh,unlock-ssh,limit-ssh-ip,add-vmess,add-vless,add-trojan,trial-vmess,trial-vless,trial-trojan,del-v2ray,del-trojan,lock-xray,unlock-xray,renew-v2ray,renew-trojan,cek-v2ray,member-v2ray,member-trojan,setup-slowdns,cek-slowdns,fix-domain,fix-banner,fix-xray,backup-gdrive,restore-gdrive,backup-tg,restore-tg,m-backup,cek-port,cek-bw,clean-ram,m-reboot,send-nota-tg,send-akun-rekap,xray-helper,set-ssh-limit,set-xray-quota,limit-xray-quota,reset-xray-quota,xp,frenet-ui,m-ssh,m-v2ray,m-trojan,m-slowdns,m-scan,menu}
+chmod +x /usr/local/sbin/{ssh-conn-list,frenet-tg-bot,add-ssh,trial-ssh,del-ssh,renew-ssh,cek-ssh,member-ssh,lock-ssh,unlock-ssh,limit-ssh-ip,add-vmess,add-vless,add-trojan,trial-vmess,trial-vless,trial-trojan,del-v2ray,del-trojan,lock-xray,unlock-xray,renew-v2ray,renew-trojan,cek-v2ray,member-v2ray,member-trojan,setup-slowdns,cek-slowdns,fix-domain,fix-banner,fix-xray,backup-gdrive,restore-gdrive,backup-tg,restore-tg,m-backup,cek-port,cek-bw,clean-ram,m-reboot,send-nota-tg,send-akun-rekap,xray-helper,set-ssh-limit,set-xray-quota,limit-xray-quota,reset-xray-quota,xp,sanggar-ui,m-ssh,m-v2ray,m-trojan,m-slowdns,m-scan,menu}
 ln -sf /usr/local/sbin/menu /usr/bin/menu
 ln -sf /usr/local/sbin/restore-gdrive /usr/local/sbin/restore-link
 
