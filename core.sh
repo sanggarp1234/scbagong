@@ -19,12 +19,12 @@ fi
 timedatectl set-timezone Asia/Jakarta
 apt-get update -y && apt-get install -y curl wget socat cron vnstat jq uuid-runtime python3 nginx dropbear ufw iproute2 procps iptables zip unzip openssl
 
-mkdir -p /etc/frenet/ssh /etc/frenet/xray /etc/frenet/quota /etc/frenet/lock /etc/frenet/slowdns /etc/xray /var/log/xray /root/backup-sanggar
+mkdir -p /etc/sanggar/ssh /etc/sanggar/xray /etc/sanggar/quota /etc/sanggar/lock /etc/sanggar/slowdns /etc/xray /var/log/xray /root/backup-sanggar
 echo "$DOMAIN" > /etc/xray/domain && echo "$DOMAIN" > /root/domain
 
 IPVPS=$(curl -4sS --max-time 4 ifconfig.me || hostname -I | awk '{print $1}')
 ISP=$(curl -4sS --max-time 4 ipinfo.io/org | cut -d' ' -f2-)
-echo -e "IPVPS=\"$IPVPS\"\nISP=\"${ISP:-Cloud VPS}\"" > /etc/frenet-net.cache
+echo -e "IPVPS=\"$IPVPS\"\nISP=\"${ISP:-Cloud VPS}\"" > /etc/sanggar-net.cache
 
 # ==========================================================
 # 1. KONFIGURASI DEFAULT TELEGRAM (BACKUP & DATA AKUN)
@@ -33,7 +33,7 @@ echo ""
 echo " Konfigurasi Telegram (boleh dikosongkan, bisa diisi nanti lewat menu Backup)"
 read -r -p " Bot Token Telegram : " TG_TOKEN
 read -r -p " Chat ID Telegram   : " TG_CHAT
-cat << CONF > /etc/frenet/tg-backup.conf
+cat << CONF > /etc/sanggar/tg-backup.conf
 BACKUP_BOT_TOKEN="${TG_TOKEN}"
 BACKUP_CHAT_ID="${TG_CHAT}"
 AKUN_BOT_TOKEN=""
@@ -42,12 +42,12 @@ AKUN_AUTO_NOTIF="1"
 BOT_TOKEN="${TG_TOKEN}"
 CHAT_ID="${TG_CHAT}"
 CONF
-chmod 600 /etc/frenet/tg-backup.conf
+chmod 600 /etc/sanggar/tg-backup.conf
 
-cat << 'GDCONF' > /etc/frenet/gdrive.conf
+cat << 'GDCONF' > /etc/sanggar/gdrive.conf
 GDRIVE_URL="https://script.google.com/macros/s/AKfycbxqQ-MNQPmfn_DCwGmBFRC8WHrG-i6W-_qioSzhNYKcmvBBVNkdBSrPOJ9OM5ssXcQCig/exec"
 GDCONF
-chmod 600 /etc/frenet/gdrive.conf
+chmod 600 /etc/sanggar/gdrive.conf
 
 # ==========================================================
 # 2. DROPBEAR & BANNER SSH
@@ -86,7 +86,7 @@ systemctl enable dropbear && systemctl restart dropbear
 # ==========================================================
 # 3. WEBSOCKET PYTHON PROXY (PORT 8080 -> DROPBEAR 143 - SUPPORT ENHANCED)
 # ==========================================================
-mkdir -p /run/frenet-ws
+mkdir -p /run/sanggar-ws
 cat << 'PYWS' > /usr/local/bin/ws-ssh.py
 #!/usr/bin/env python3
 import socket, threading, time
@@ -309,7 +309,7 @@ fi
 grep -q worker_rlimit_nofile /etc/nginx/nginx.conf || sed -i '1i worker_rlimit_nofile 65535;' /etc/nginx/nginx.conf
 sed -i 's/worker_connections [0-9]*;/worker_connections 8192;/' /etc/nginx/nginx.conf
 
-cat << NGX > /etc/nginx/conf.d/frenet.conf
+cat << NGX > /etc/nginx/conf.d/sanggar.conf
 server {
     listen 80; ${L80_6}
     listen 443 ssl; ${L443_6}
@@ -351,7 +351,7 @@ nginx -t && systemctl enable nginx && systemctl restart nginx && systemctl enabl
 # 4b. TUNING KERNEL (BBR, KEEPALIVE, BUFFER) - supaya SSH ringan & lancar
 # ==========================================================
 modprobe tcp_bbr 2>/dev/null || true
-cat << 'SYSC' > /etc/sysctl.d/99-frenet.conf
+cat << 'SYSC' > /etc/sysctl.d/99-sanggar.conf
 net.core.default_qdisc = fq
 net.ipv4.tcp_congestion_control = bbr
 net.ipv4.tcp_fastopen = 3
@@ -376,7 +376,7 @@ sysctl --system >/dev/null 2>&1 || true
 cat << 'EOF' > /usr/local/sbin/xray-helper
 #!/bin/bash
 CFG="/usr/local/etc/xray/config.json"
-LOCK="/var/lock/frenet-xray.lock"
+LOCK="/var/lock/sanggar-xray.lock"
 ACTION="$1"
 PROTO="$2"
 CRED="$3"
@@ -422,7 +422,7 @@ EOF
 
 cat << 'EOF' > /usr/local/sbin/send-nota-tg
 #!/bin/bash
-CFG_TG="/etc/frenet/tg-backup.conf"
+CFG_TG="/etc/sanggar/tg-backup.conf"
 [ -f "$CFG_TG" ] || exit 0
 source "$CFG_TG"
 
@@ -445,8 +445,8 @@ TGL_EXP="$9"
 if [ -z "$REGION" ] || [ "${REGION^^}" = "AUTO" ]; then
     CC=$(curl -4sS --max-time 3 "https://ipinfo.io/country" 2>/dev/null | tr -d '[:space:]')
     case "${CC^^}" in
-        SG) REGION="Singapore" ;;
-        ID) REGION="Indonesia" ;;
+        SG) REGION="SINGAPORE" ;;
+        ID) REGION="INDONESIA" ;;
         "") REGION="Unknown" ;;
         *)  REGION="${CC^^}" ;;
     esac
@@ -484,7 +484,7 @@ EOF
 cat << 'EOF' > /usr/local/sbin/send-akun-rekap
 #!/bin/bash
 C='\033[36m'; G='\033[32m'; R='\033[31m'; Y='\033[33m'; D='\033[90m'; N='\033[0m'; B='\033[1m'
-CFG_TG="/etc/frenet/tg-backup.conf"
+CFG_TG="/etc/sanggar/tg-backup.conf"
 [ -f "$CFG_TG" ] || { echo -e "\n ${R}[!] Konfigurasi belum ada.${N}"; exit 1; }
 source "$CFG_TG"
 
@@ -495,14 +495,14 @@ if [ -z "$A_TOKEN" ] || [ -z "$A_CHAT" ]; then
     exit 1
 fi
 
-[ -f /etc/frenet-net.cache ] && source /etc/frenet-net.cache
+[ -f /etc/sanggar-net.cache ] && source /etc/sanggar-net.cache
 IPVPS=$(curl -4sS --max-time 5 ifconfig.me 2>/dev/null | tr -d '[:space:]')
 [ -z "$IPVPS" ] && IPVPS=$(hostname -I 2>/dev/null | awk '{print $1}' | tr -d '[:space:]')
 DOM=$(tr -d '[:space:]' < /etc/xray/domain 2>/dev/null)
 [ -z "$DOM" ] && DOM=$(hostname -f 2>/dev/null | tr -d '[:space:]')
 
 SSH_LIST=""
-for f in /etc/frenet/ssh/*.db; do
+for f in /etc/sanggar/ssh/*.db; do
     [ -e "$f" ] || continue
     IFS='|' read -r U P EXP LIM < "$f"
     SSH_LIST="${SSH_LIST}• ${U} | Exp: ${EXP} | Lim: ${LIM:-2}IP"$'\n'
@@ -510,7 +510,7 @@ done
 [ -z "$SSH_LIST" ] && SSH_LIST="- (kosong)"$'\n'
 
 XRAY_LIST=""
-for f in /etc/frenet/xray/*.db; do
+for f in /etc/sanggar/xray/*.db; do
     [ -e "$f" ] || continue
     IFS='|' read -r PR U CRED EXP < "$f"
     XRAY_LIST="${XRAY_LIST}• [${PR^^}] ${U} | Exp: ${EXP}"$'\n'
@@ -552,7 +552,7 @@ EOF
 cat << 'EOF' > /usr/local/sbin/ssh-conn-list
 #!/bin/bash
 # Output per baris: PID USER IP  (IP asli klien, juga untuk koneksi lewat WebSocket)
-MAPDIR="${FRENET_WS_MAP:-/run/frenet-ws}"
+MAPDIR="${SANGGAR_WS_MAP:-/run/sanggar-ws}"
 declare -A PU
 while read -r pid user; do PU[$pid]="$user"; done < <(ps -eo pid=,user=,comm= | awk '($3=="dropbear"||$3=="sshd") && $2!="root"{print $1, $2}')
 [ "${#PU[@]}" -eq 0 ] && exit 0
@@ -573,7 +573,7 @@ EOF
 cat << 'EOF' > /usr/local/sbin/set-ssh-limit
 #!/bin/bash
 C='\033[36m'; G='\033[32m'; R='\033[31m'; Y='\033[33m'; D='\033[90m'; N='\033[0m'; B='\033[1m'
-DB_DIR="/etc/frenet/ssh"
+DB_DIR="/etc/sanggar/ssh"
 
 if [ -n "$1" ] && [ -n "$2" ]; then
     U="$1"
@@ -609,10 +609,10 @@ EOF
 
 cat << 'EOF' > /usr/local/sbin/limit-ssh-ip
 #!/bin/bash
-DB_DIR="/etc/frenet/ssh"
-XDB_DIR="/etc/frenet/xray"
-LOCK_DIR="/etc/frenet/lock"
-LOG_FILE="/var/log/frenet-iplimit.log"
+DB_DIR="/etc/sanggar/ssh"
+XDB_DIR="/etc/sanggar/xray"
+LOCK_DIR="/etc/sanggar/lock"
+LOG_FILE="/var/log/sanggar-iplimit.log"
 LOCK_DURATION=300  # 5 menit (300 detik)
 
 mkdir -p "$DB_DIR" "$XDB_DIR" "$LOCK_DIR"
@@ -683,12 +683,12 @@ EOF
 cat << 'EOF' > /usr/local/sbin/lock-ssh
 #!/bin/bash
 C='\033[36m'; G='\033[32m'; R='\033[31m'; Y='\033[33m'; D='\033[90m'; N='\033[0m'; B='\033[1m'
-LOCK_DIR="/etc/frenet/lock"
+LOCK_DIR="/etc/sanggar/lock"
 mkdir -p "$LOCK_DIR"
 
 echo -e "\n ${B}${C}LOCK AKUN SSH${N}"
 echo -e " ${D}------------------------------------------${N}"
-ls /etc/frenet/ssh/*.db 2>/dev/null | xargs -n1 basename 2>/dev/null | sed 's/\.db$//' | awk '{print " - " $0}'
+ls /etc/sanggar/ssh/*.db 2>/dev/null | xargs -n1 basename 2>/dev/null | sed 's/\.db$//' | awk '{print " - " $0}'
 echo -e " ${D}------------------------------------------${N}"
 read -p " Username di-lock: " U
 [ -z "$U" ] && echo -e " ${R}Dibatalkan.${N}" && exit 0
@@ -719,7 +719,7 @@ EOF
 cat << 'EOF' > /usr/local/sbin/unlock-ssh
 #!/bin/bash
 C='\033[36m'; G='\033[32m'; R='\033[31m'; Y='\033[33m'; D='\033[90m'; N='\033[0m'; B='\033[1m'
-LOCK_DIR="/etc/frenet/lock"
+LOCK_DIR="/etc/sanggar/lock"
 mkdir -p "$LOCK_DIR"
 
 echo -e "\n ${B}${C}UNLOCK AKUN SSH${N}"
@@ -738,7 +738,7 @@ for lf in "$LOCK_DIR"/*.lock; do
         echo -e " - ${Y}${UL}${N} ${D}(menunggu proses unlock)${N}"
     fi
 done
-for f in /etc/frenet/ssh/*.db; do
+for f in /etc/sanggar/ssh/*.db; do
     [ -e "$f" ] || continue
     UN=$(basename "$f" .db)
     ST=$(passwd -S "$UN" 2>/dev/null | awk '{print $2}')
@@ -833,7 +833,7 @@ EOF
 
 cat << 'EOF' > /usr/local/sbin/trial-ssh
 #!/bin/bash
-source /etc/frenet-net.cache 2>/dev/null
+source /etc/sanggar-net.cache 2>/dev/null
 DOM=$(tr -d '[:space:]' < /etc/xray/domain 2>/dev/null || hostname -f)
 [ -z "$IPVPS" ] && IPVPS=$(curl -4sS --max-time 4 ifconfig.me 2>/dev/null || hostname -I | awk '{print $1}')
 if [ -n "$1" ]; then MIN="$1"; else read -p " Durasi Trial (menit, misal 1/30/60): " MIN; fi
@@ -847,8 +847,8 @@ EXP_TXT=$(date -d "+${MIN} minutes" +"%d %b, %Y %H:%M")
 
 useradd -e "$EXP" -s /bin/false -M "$U" && echo -e "${P}\n${P}" | passwd "$U" >/dev/null 2>&1
 passwd -u "$U" >/dev/null 2>&1
-echo "${U}|${P}|${EXP}|1" > "/etc/frenet/ssh/${U}.db"
-systemd-run --unit="del-${U}" --on-active="${MIN}m" /bin/bash -c "pkill -u $U; userdel -f $U; rm -f /etc/frenet/ssh/${U}.db /etc/frenet/lock/${U}.lock" >/dev/null 2>&1
+echo "${U}|${P}|${EXP}|1" > "/etc/sanggar/ssh/${U}.db"
+systemd-run --unit="del-${U}" --on-active="${MIN}m" /bin/bash -c "pkill -u $U; userdel -f $U; rm -f /etc/sanggar/ssh/${U}.db /etc/sanggar/lock/${U}.lock" >/dev/null 2>&1
 
 DETAIL=$(cat << TXT
 ◇-------------------------------------◇
@@ -886,19 +886,19 @@ EOF
 
 cat << 'EOF' > /usr/local/sbin/del-ssh
 #!/bin/bash
-ls /etc/frenet/ssh/*.db 2>/dev/null | xargs -n1 basename 2>/dev/null | sed 's/\.db$//'
-read -p " User hapus: " U; pkill -u "$U" 2>/dev/null; userdel -f "$U" 2>/dev/null; rm -f "/etc/frenet/ssh/${U}.db" "/etc/frenet/lock/${U}.lock"; echo " [OK] Terhapus."
+ls /etc/sanggar/ssh/*.db 2>/dev/null | xargs -n1 basename 2>/dev/null | sed 's/\.db$//'
+read -p " User hapus: " U; pkill -u "$U" 2>/dev/null; userdel -f "$U" 2>/dev/null; rm -f "/etc/sanggar/ssh/${U}.db" "/etc/sanggar/lock/${U}.lock"; echo " [OK] Terhapus."
 EOF
 
 cat << 'EOF' > /usr/local/sbin/renew-ssh
 #!/bin/bash
 read -p " User: " U; read -p " Hari: " D
-if [ -f "/etc/frenet/ssh/${U}.db" ]; then
-    IFS='|' read -r _ P CUR LIM < "/etc/frenet/ssh/${U}.db"
+if [ -f "/etc/sanggar/ssh/${U}.db" ]; then
+    IFS='|' read -r _ P CUR LIM < "/etc/sanggar/ssh/${U}.db"
     LIM=${LIM:-2}
     NEW=$(date -d "${CUR} +${D} days" +"%Y-%m-%d")
     chage -E "$NEW" "$U"
-    echo "${U}|${P}|${NEW}|${LIM}" > "/etc/frenet/ssh/${U}.db"
+    echo "${U}|${P}|${NEW}|${LIM}" > "/etc/sanggar/ssh/${U}.db"
     echo " [OK] Exp: $NEW"
 fi
 EOF
@@ -906,8 +906,8 @@ EOF
 cat << 'EOF' > /usr/local/sbin/cek-ssh
 #!/bin/bash
 C='\033[36m'; G='\033[32m'; Y='\033[33m'; R='\033[31m'; D='\033[90m'; N='\033[0m'; B='\033[1m'
-DB_DIR="/etc/frenet/ssh"
-LOCK_DIR="/etc/frenet/lock"
+DB_DIR="/etc/sanggar/ssh"
+LOCK_DIR="/etc/sanggar/lock"
 NOW_TS=$(date +%s)
 
 get_limit_ip() {
@@ -963,7 +963,7 @@ EOF
 
 cat << 'EOF' > /usr/local/sbin/member-ssh
 #!/bin/bash
-for f in /etc/frenet/ssh/*.db; do [ -e "$f" ] || continue; cat "$f"; done
+for f in /etc/sanggar/ssh/*.db; do [ -e "$f" ] || continue; cat "$f"; done
 EOF
 
 # ==========================================================
@@ -971,7 +971,7 @@ EOF
 # ==========================================================
 cat << 'EOF' > /usr/local/sbin/add-vmess
 #!/bin/bash
-source /etc/frenet-net.cache 2>/dev/null
+source /etc/sanggar-net.cache 2>/dev/null
 DOM=$(tr -d '[:space:]' < /etc/xray/domain 2>/dev/null || hostname -f)
 REGION=$(curl -4sS --max-time 3 "http://ip-api.com/line/?fields=country" 2>/dev/null | tr '[:lower:]' '[:upper:]' | tr -d '\r\n')
 [ -z "$REGION" ] && REGION=$(curl -4sS --max-time 3 "https://ipinfo.io/country" 2>/dev/null | tr -d '\r\n')
@@ -999,17 +999,17 @@ CRT_TXT=$(date +"%d %b, %Y")
 EXP=$(date -d "+${D} days" +"%Y-%m-%d")
 EXP_TXT=$(date -d "+${D} days" +"%d %b, %Y")
 
-mkdir -p /etc/frenet/xray /etc/frenet/quota /etc/frenet/lock
+mkdir -p /etc/sanggar/xray /etc/sanggar/quota /etc/sanggar/lock
 /usr/local/sbin/xray-helper add "vmess" "$ID" "$U"
 systemctl restart xray
-rm -f "/etc/frenet/lock/xray-vmess-${U}.lock"
-echo "vmess|${U}|${ID}|${EXP}|${LIM}" > "/etc/frenet/xray/vmess-${U}.db"
+rm -f "/etc/sanggar/lock/xray-vmess-${U}.lock"
+echo "vmess|${U}|${ID}|${EXP}|${LIM}" > "/etc/sanggar/xray/vmess-${U}.db"
 
 if [ "$Q" != "0" ] && awk -v q="$Q" 'BEGIN { exit !(q > 0) }'; then
     /usr/local/sbin/set-xray-quota "vmess" "$U" "$Q" >/dev/null 2>&1 || true
     QUOTA_TXT="${Q} GB"
 else
-    rm -f "/etc/frenet/quota/vmess-${U}.quota"
+    rm -f "/etc/sanggar/quota/vmess-${U}.quota"
     QUOTA_TXT="Unlimited"
 fi
 
@@ -1055,7 +1055,7 @@ EOF
 
 cat << 'EOF' > /usr/local/sbin/add-vless
 #!/bin/bash
-source /etc/frenet-net.cache 2>/dev/null
+source /etc/sanggar-net.cache 2>/dev/null
 DOM=$(tr -d '[:space:]' < /etc/xray/domain 2>/dev/null || hostname -f)
 REGION=$(curl -4sS --max-time 3 "http://ip-api.com/line/?fields=country" 2>/dev/null | tr '[:lower:]' '[:upper:]' | tr -d '\r\n')
 [ -z "$REGION" ] && REGION=$(curl -4sS --max-time 3 "https://ipinfo.io/country" 2>/dev/null | tr -d '\r\n')
@@ -1083,17 +1083,17 @@ CRT_TXT=$(date +"%d %b, %Y")
 EXP=$(date -d "+${D} days" +"%Y-%m-%d")
 EXP_TXT=$(date -d "+${D} days" +"%d %b, %Y")
 
-mkdir -p /etc/frenet/xray /etc/frenet/quota /etc/frenet/lock
+mkdir -p /etc/sanggar/xray /etc/sanggar/quota /etc/sanggar/lock
 /usr/local/sbin/xray-helper add "vless" "$ID" "$U"
 systemctl restart xray
-rm -f "/etc/frenet/lock/xray-vless-${U}.lock"
-echo "vless|${U}|${ID}|${EXP}|${LIM}" > "/etc/frenet/xray/vless-${U}.db"
+rm -f "/etc/sanggar/lock/xray-vless-${U}.lock"
+echo "vless|${U}|${ID}|${EXP}|${LIM}" > "/etc/sanggar/xray/vless-${U}.db"
 
 if [ "$Q" != "0" ] && awk -v q="$Q" 'BEGIN { exit !(q > 0) }'; then
     /usr/local/sbin/set-xray-quota "vless" "$U" "$Q" >/dev/null 2>&1 || true
     QUOTA_TXT="${Q} GB"
 else
-    rm -f "/etc/frenet/quota/vless-${U}.quota"
+    rm -f "/etc/sanggar/quota/vless-${U}.quota"
     QUOTA_TXT="Unlimited"
 fi
 
@@ -1138,7 +1138,7 @@ EOF
 
 cat << 'EOF' > /usr/local/sbin/add-trojan
 #!/bin/bash
-source /etc/frenet-net.cache 2>/dev/null
+source /etc/sanggar-net.cache 2>/dev/null
 DOM=$(tr -d '[:space:]' < /etc/xray/domain 2>/dev/null || hostname -f)
 REGION=$(curl -4sS --max-time 3 "http://ip-api.com/line/?fields=country" 2>/dev/null | tr '[:lower:]' '[:upper:]' | tr -d '\r\n')
 [ -z "$REGION" ] && REGION=$(curl -4sS --max-time 3 "https://ipinfo.io/country" 2>/dev/null | tr -d '\r\n')
@@ -1166,17 +1166,17 @@ CRT_TXT=$(date +"%d %b, %Y")
 EXP=$(date -d "+${D} days" +"%Y-%m-%d")
 EXP_TXT=$(date -d "+${D} days" +"%d %b, %Y")
 
-mkdir -p /etc/frenet/xray /etc/frenet/quota /etc/frenet/lock
+mkdir -p /etc/sanggar/xray /etc/sanggar/quota /etc/sanggar/lock
 /usr/local/sbin/xray-helper add "trojan" "$PASS" "$U"
 systemctl restart xray
-rm -f "/etc/frenet/lock/xray-trojan-${U}.lock"
-echo "trojan|${U}|${PASS}|${EXP}|${LIM}" > "/etc/frenet/xray/trojan-${U}.db"
+rm -f "/etc/sanggar/lock/xray-trojan-${U}.lock"
+echo "trojan|${U}|${PASS}|${EXP}|${LIM}" > "/etc/sanggar/xray/trojan-${U}.db"
 
 if [ "$Q" != "0" ] && awk -v q="$Q" 'BEGIN { exit !(q > 0) }'; then
     /usr/local/sbin/set-xray-quota "trojan" "$U" "$Q" >/dev/null 2>&1 || true
     QUOTA_TXT="${Q} GB"
 else
-    rm -f "/etc/frenet/quota/trojan-${U}.quota"
+    rm -f "/etc/sanggar/quota/trojan-${U}.quota"
     QUOTA_TXT="Unlimited"
 fi
 
@@ -1220,7 +1220,7 @@ EOF
 
 cat << 'EOF' > /usr/local/sbin/trial-vmess
 #!/bin/bash
-source /etc/frenet-net.cache 2>/dev/null
+source /etc/sanggar-net.cache 2>/dev/null
 DOM=$(tr -d '[:space:]' < /etc/xray/domain 2>/dev/null || hostname -f)
 [ -z "$IPVPS" ] && IPVPS=$(curl -4sS --max-time 4 ifconfig.me 2>/dev/null || hostname -I | awk '{print $1}')
 
@@ -1235,8 +1235,8 @@ EXP_TXT=$(date -d "+${MIN} minutes" +"%d %b, %Y %H:%M")
 
 /usr/local/sbin/xray-helper add "vmess" "$ID" "$U"
 systemctl restart xray
-echo "vmess|${U}|${ID}|${EXP}" > "/etc/frenet/xray/vmess-${U}.db"
-systemd-run --unit="del-${U}" --on-active="${MIN}m" /bin/bash -c "/usr/local/sbin/xray-helper del vmess '$ID'; rm -f '/etc/frenet/xray/vmess-${U}.db' '/etc/frenet/lock/xray-vmess-${U}.lock'; systemctl restart xray" >/dev/null 2>&1
+echo "vmess|${U}|${ID}|${EXP}" > "/etc/sanggar/xray/vmess-${U}.db"
+systemd-run --unit="del-${U}" --on-active="${MIN}m" /bin/bash -c "/usr/local/sbin/xray-helper del vmess '$ID'; rm -f '/etc/sanggar/xray/vmess-${U}.db' '/etc/sanggar/lock/xray-vmess-${U}.lock'; systemctl restart xray" >/dev/null 2>&1
 
 TLS="vmess://$(echo -n "{\"v\":\"2\",\"ps\":\"${U}\",\"add\":\"${DOM}\",\"port\":\"443\",\"id\":\"${ID}\",\"aid\":\"0\",\"scy\":\"auto\",\"net\":\"ws\",\"type\":\"none\",\"host\":\"${DOM}\",\"path\":\"/vmess\",\"tls\":\"tls\",\"sni\":\"${DOM}\"}" | base64 -w 0)"
 NTLS="vmess://$(echo -n "{\"v\":\"2\",\"ps\":\"${U}\",\"add\":\"${DOM}\",\"port\":\"80\",\"id\":\"${ID}\",\"aid\":\"0\",\"scy\":\"auto\",\"net\":\"ws\",\"type\":\"none\",\"host\":\"${DOM}\",\"path\":\"/vmess\",\"tls\":\"none\"}" | base64 -w 0)"
@@ -1278,7 +1278,7 @@ EOF
 
 cat << 'EOF' > /usr/local/sbin/trial-vless
 #!/bin/bash
-source /etc/frenet-net.cache 2>/dev/null
+source /etc/sanggar-net.cache 2>/dev/null
 DOM=$(tr -d '[:space:]' < /etc/xray/domain 2>/dev/null || hostname -f)
 [ -z "$IPVPS" ] && IPVPS=$(curl -4sS --max-time 4 ifconfig.me 2>/dev/null || hostname -I | awk '{print $1}')
 
@@ -1293,8 +1293,8 @@ EXP_TXT=$(date -d "+${MIN} minutes" +"%d %b, %Y %H:%M")
 
 /usr/local/sbin/xray-helper add "vless" "$ID" "$U"
 systemctl restart xray
-echo "vless|${U}|${ID}|${EXP}" > "/etc/frenet/xray/vless-${U}.db"
-systemd-run --unit="del-${U}" --on-active="${MIN}m" /bin/bash -c "/usr/local/sbin/xray-helper del vless '$ID'; rm -f '/etc/frenet/xray/vless-${U}.db' '/etc/frenet/lock/xray-vless-${U}.lock'; systemctl restart xray" >/dev/null 2>&1
+echo "vless|${U}|${ID}|${EXP}" > "/etc/sanggar/xray/vless-${U}.db"
+systemd-run --unit="del-${U}" --on-active="${MIN}m" /bin/bash -c "/usr/local/sbin/xray-helper del vless '$ID'; rm -f '/etc/sanggar/xray/vless-${U}.db' '/etc/sanggar/lock/xray-vless-${U}.lock'; systemctl restart xray" >/dev/null 2>&1
 
 TLS="vless://${ID}@${DOM}:443?path=%2Fvless&security=tls&encryption=none&host=${DOM}&type=ws&sni=${DOM}#${U}"
 NTLS="vless://${ID}@${DOM}:80?path=%2Fvless&security=none&encryption=none&host=${DOM}&type=ws#${U}"
@@ -1335,7 +1335,7 @@ EOF
 
 cat << 'EOF' > /usr/local/sbin/trial-trojan
 #!/bin/bash
-source /etc/frenet-net.cache 2>/dev/null
+source /etc/sanggar-net.cache 2>/dev/null
 DOM=$(tr -d '[:space:]' < /etc/xray/domain 2>/dev/null || hostname -f)
 [ -z "$IPVPS" ] && IPVPS=$(curl -4sS --max-time 4 ifconfig.me 2>/dev/null || hostname -I | awk '{print $1}')
 
@@ -1350,8 +1350,8 @@ EXP_TXT=$(date -d "+${MIN} minutes" +"%d %b, %Y %H:%M")
 
 /usr/local/sbin/xray-helper add "trojan" "$PASS" "$U"
 systemctl restart xray
-echo "trojan|${U}|${PASS}|${EXP}" > "/etc/frenet/xray/trojan-${U}.db"
-systemd-run --unit="del-${U}" --on-active="${MIN}m" /bin/bash -c "/usr/local/sbin/xray-helper del trojan '$PASS'; rm -f '/etc/frenet/xray/trojan-${U}.db' '/etc/frenet/lock/xray-trojan-${U}.lock'; systemctl restart xray" >/dev/null 2>&1
+echo "trojan|${U}|${PASS}|${EXP}" > "/etc/sanggar/xray/trojan-${U}.db"
+systemd-run --unit="del-${U}" --on-active="${MIN}m" /bin/bash -c "/usr/local/sbin/xray-helper del trojan '$PASS'; rm -f '/etc/sanggar/xray/trojan-${U}.db' '/etc/sanggar/lock/xray-trojan-${U}.lock'; systemctl restart xray" >/dev/null 2>&1
 
 TLS="trojan://${PASS}@${DOM}:443?path=%2Ftrojan&security=tls&host=${DOM}&type=ws&sni=${DOM}#${U}"
 NTLS="trojan://${PASS}@${DOM}:80?path=%2Ftrojan&security=none&host=${DOM}&type=ws#${U}"
@@ -1394,7 +1394,7 @@ cat << 'EOF' > /usr/local/sbin/del-v2ray
 C='\033[36m'; G='\033[32m'; R='\033[31m'; Y='\033[33m'; D='\033[90m'; N='\033[0m'; B='\033[1m'
 echo -e "\n ${B}${C}DELETE AKUN XRAY (VMESS / VLESS)${N}"
 echo -e " ${D}------------------------------------------${N}"
-for f in /etc/frenet/xray/vmess-*.db /etc/frenet/xray/vless-*.db; do
+for f in /etc/sanggar/xray/vmess-*.db /etc/sanggar/xray/vless-*.db; do
     [ -e "$f" ] || continue
     awk -F'|' '{printf " - %-14s [%s] Exp: %s\n", $2, $1, $4}' "$f"
 done
@@ -1402,12 +1402,12 @@ echo -e " ${D}------------------------------------------${N}"
 read -p " User yang dihapus: " U
 [ -z "$U" ] && echo -e " ${R}Dibatalkan.${N}" && exit 0
 
-F=$(ls /etc/frenet/xray/vmess-"${U}".db /etc/frenet/xray/vless-"${U}".db 2>/dev/null | head -n1)
+F=$(ls /etc/sanggar/xray/vmess-"${U}".db /etc/sanggar/xray/vless-"${U}".db 2>/dev/null | head -n1)
 if [ -n "$F" ] && [ -f "$F" ]; then
     P=$(awk -F'|' '{print $1}' "$F")
     ID=$(awk -F'|' '{print $3}' "$F")
     /usr/local/sbin/xray-helper del "$P" "$ID"
-    rm -f "$F" "/etc/frenet/lock/xray-${P}-${U}.lock"
+    rm -f "$F" "/etc/sanggar/lock/xray-${P}-${U}.lock"
     systemctl restart xray
     echo -e " ${G}[OK] Akun ${Y}${U}${G} (${P}) berhasil dihapus!${N}"
 else
@@ -1420,7 +1420,7 @@ cat << 'EOF' > /usr/local/sbin/del-trojan
 C='\033[36m'; G='\033[32m'; R='\033[31m'; Y='\033[33m'; D='\033[90m'; N='\033[0m'; B='\033[1m'
 echo -e "\n ${B}${C}DELETE AKUN TROJAN${N}"
 echo -e " ${D}------------------------------------------${N}"
-for f in /etc/frenet/xray/trojan-*.db; do
+for f in /etc/sanggar/xray/trojan-*.db; do
     [ -e "$f" ] || continue
     awk -F'|' '{printf " - %-14s Exp: %s\n", $2, $4}' "$f"
 done
@@ -1428,11 +1428,11 @@ echo -e " ${D}------------------------------------------${N}"
 read -p " User yang dihapus: " U
 [ -z "$U" ] && echo -e " ${R}Dibatalkan.${N}" && exit 0
 
-F="/etc/frenet/xray/trojan-${U}.db"
+F="/etc/sanggar/xray/trojan-${U}.db"
 if [ -f "$F" ]; then
     PASS=$(awk -F'|' '{print $3}' "$F")
     /usr/local/sbin/xray-helper del "trojan" "$PASS"
-    rm -f "$F" "/etc/frenet/lock/xray-trojan-${U}.lock"
+    rm -f "$F" "/etc/sanggar/lock/xray-trojan-${U}.lock"
     systemctl restart xray
     echo -e " ${G}[OK] Akun Trojan ${Y}${U}${G} berhasil dihapus!${N}"
 else
@@ -1443,8 +1443,8 @@ EOF
 cat << 'EOF' > /usr/local/sbin/lock-xray
 #!/bin/bash
 C='\033[36m'; G='\033[32m'; R='\033[31m'; Y='\033[33m'; D='\033[90m'; N='\033[0m'; B='\033[1m'
-DB_DIR="/etc/frenet/xray"
-LOCK_DIR="/etc/frenet/lock"
+DB_DIR="/etc/sanggar/xray"
+LOCK_DIR="/etc/sanggar/lock"
 mkdir -p "$DB_DIR" "$LOCK_DIR"
 
 FILTER="${1:-all}"
@@ -1499,8 +1499,8 @@ EOF
 cat << 'EOF' > /usr/local/sbin/unlock-xray
 #!/bin/bash
 C='\033[36m'; G='\033[32m'; R='\033[31m'; Y='\033[33m'; D='\033[90m'; N='\033[0m'; B='\033[1m'
-DB_DIR="/etc/frenet/xray"
-LOCK_DIR="/etc/frenet/lock"
+DB_DIR="/etc/sanggar/xray"
+LOCK_DIR="/etc/sanggar/lock"
 mkdir -p "$DB_DIR" "$LOCK_DIR"
 
 FILTER="${1:-all}"
@@ -1554,7 +1554,7 @@ EOF
 
 cat << 'EOF' > /usr/local/sbin/renew-v2ray
 #!/bin/bash
-read -p " Tipe (vmess/vless): " P; read -p " User: " U; read -p " Hari: " D; F="/etc/frenet/xray/${P}-${U}.db"
+read -p " Tipe (vmess/vless): " P; read -p " User: " U; read -p " Hari: " D; F="/etc/sanggar/xray/${P}-${U}.db"
 if [ -f "$F" ]; then
     IFS='|' read -r _ _ ID CUR < "$F"; NEW=$(date -d "${CUR} +${D} days" +"%Y-%m-%d")
     echo "${P}|${U}|${ID}|${NEW}" > "$F"; echo " [OK] Exp: $NEW"
@@ -1564,7 +1564,7 @@ EOF
 cat << 'EOF' > /usr/local/sbin/renew-trojan
 #!/bin/bash
 read -p " User: " U; read -p " Hari: " D
-F="/etc/frenet/xray/trojan-${U}.db"
+F="/etc/sanggar/xray/trojan-${U}.db"
 if [ -f "$F" ]; then
     IFS='|' read -r _ _ PASS CUR < "$F"
     NEW=$(date -d "${CUR} +${D} days" +"%Y-%m-%d")
@@ -1576,8 +1576,8 @@ EOF
 cat << 'EOF' > /usr/local/sbin/cek-v2ray
 #!/bin/bash
 C='\033[36m'; G='\033[32m'; Y='\033[33m'; R='\033[31m'; D='\033[90m'; N='\033[0m'; B='\033[1m'
-DB_DIR="/etc/frenet/xray"
-LOCK_DIR="/etc/frenet/lock"
+DB_DIR="/etc/sanggar/xray"
+LOCK_DIR="/etc/sanggar/lock"
 LOG="/var/log/xray/access.log"
 [ ! -s "$LOG" ] && [ -s "/tmp/xray-access.log" ] && LOG="/tmp/xray-access.log"
 NOW_TS=$(date +%s)
@@ -1679,19 +1679,19 @@ EOF
 
 cat << 'EOF' > /usr/local/sbin/member-v2ray
 #!/bin/bash
-for f in /etc/frenet/xray/vmess-*.db /etc/frenet/xray/vless-*.db; do [ -e "$f" ] || continue; cat "$f"; done
+for f in /etc/sanggar/xray/vmess-*.db /etc/sanggar/xray/vless-*.db; do [ -e "$f" ] || continue; cat "$f"; done
 EOF
 
 cat << 'EOF' > /usr/local/sbin/member-trojan
 #!/bin/bash
-for f in /etc/frenet/xray/trojan-*.db; do [ -e "$f" ] || continue; cat "$f"; done
+for f in /etc/sanggar/xray/trojan-*.db; do [ -e "$f" ] || continue; cat "$f"; done
 EOF
 
 cat << 'EOF' > /usr/local/sbin/set-xray-quota
 #!/bin/bash
 C='\033[36m'; G='\033[32m'; R='\033[31m'; Y='\033[33m'; D='\033[90m'; N='\033[0m'; B='\033[1m'
-QUOTA_DIR="/etc/frenet/quota"
-DB_DIR="/etc/frenet/xray"
+QUOTA_DIR="/etc/sanggar/quota"
+DB_DIR="/etc/sanggar/xray"
 mkdir -p "$QUOTA_DIR"
 
 if [ -n "$1" ] && [ -n "$2" ] && [ -n "$3" ]; then
@@ -1740,9 +1740,9 @@ EOF
 
 cat << 'EOF' > /usr/local/sbin/limit-xray-quota
 #!/bin/bash
-QUOTA_DIR="/etc/frenet/quota"
-DB_DIR="/etc/frenet/xray"
-LOCK_DIR="/etc/frenet/lock"
+QUOTA_DIR="/etc/sanggar/quota"
+DB_DIR="/etc/sanggar/xray"
+LOCK_DIR="/etc/sanggar/lock"
 LOG_FILE="/var/log/frenet-quota.log"
 XRAY_BIN=$(command -v xray || echo "/usr/local/bin/xray")
 
@@ -1811,9 +1811,9 @@ EOF
 cat << 'EOF' > /usr/local/sbin/reset-xray-quota
 #!/bin/bash
 C='\033[36m'; G='\033[32m'; R='\033[31m'; Y='\033[33m'; D='\033[90m'; N='\033[0m'; B='\033[1m'
-QUOTA_DIR="/etc/frenet/quota"
-DB_DIR="/etc/frenet/xray"
-LOCK_DIR="/etc/frenet/lock"
+QUOTA_DIR="/etc/sanggar/quota"
+DB_DIR="/etc/sanggar/xray"
+LOCK_DIR="/etc/sanggar/lock"
 XRAY_BIN=$(command -v xray || echo "/usr/local/bin/xray")
 
 if [ -n "$1" ] && [ -n "$2" ]; then
@@ -1863,12 +1863,12 @@ EOF
 cat << 'EOF' > /usr/local/sbin/setup-slowdns
 #!/bin/bash
 C='\033[36m'; G='\033[32m'; R='\033[31m'; Y='\033[33m'; D='\033[90m'; N='\033[0m'; B='\033[1m'
-SDNS_DIR="/etc/frenet/slowdns"
+SDNS_DIR="/etc/sanggar/slowdns"
 BIN_PATH="/usr/local/bin/dnstt-server"
 SVC_PATH="/etc/systemd/system/frenet-slowdns.service"
 mkdir -p "$SDNS_DIR"
 
-[ -f /etc/frenet-net.cache ] && source /etc/frenet-net.cache
+[ -f /etc/sanggar-net.cache ] && source /etc/sanggar-net.cache
 DEF_DOM=$(tr -d '[:space:]' < /etc/xray/domain 2>/dev/null)
 [ -z "$IPVPS" ] && IPVPS=$(curl -4sS --max-time 4 ifconfig.me 2>/dev/null || hostname -I | awk '{print $1}')
 
@@ -1945,9 +1945,9 @@ EOF
 cat << 'EOF' > /usr/local/sbin/cek-slowdns
 #!/bin/bash
 C='\033[36m'; G='\033[32m'; R='\033[31m'; Y='\033[33m'; D='\033[90m'; N='\033[0m'; B='\033[1m'
-SDNS_DIR="/etc/frenet/slowdns"
+SDNS_DIR="/etc/sanggar/slowdns"
 
-[ -f /etc/frenet-net.cache ] && source /etc/frenet-net.cache
+[ -f /etc/sanggar-net.cache ] && source /etc/sanggar-net.cache
 DOM=$(tr -d '[:space:]' < /etc/xray/domain 2>/dev/null)
 [ -z "$IPVPS" ] && IPVPS=$(curl -4sS --max-time 4 ifconfig.me 2>/dev/null || hostname -I | awk '{print $1}')
 
@@ -1984,7 +1984,7 @@ systemctl stop nginx
 /root/.acme.sh/acme.sh --issue -d "$DOM" --standalone --keylength ec-256 --force
 /root/.acme.sh/acme.sh --install-cert -d "$DOM" --ecc --fullchain-file /etc/xray/xray.crt --key-file /etc/xray/xray.key
 chmod 644 /etc/xray/xray.crt && chmod 600 /etc/xray/xray.key
-sed -i "s/server_name .*/server_name ${DOM};/" /etc/nginx/conf.d/frenet.conf
+sed -i "s/server_name .*/server_name ${DOM};/" /etc/nginx/conf.d/sanggar.conf
 nginx -t && systemctl restart nginx && systemctl restart xray && echo " [OK] Domain updated!"
 EOF
 
@@ -2029,7 +2029,7 @@ cat << 'EOF' > /usr/local/sbin/backup-tg
 #!/bin/bash
 set -f
 C='\033[36m'; G='\033[32m'; R='\033[31m'; Y='\033[33m'; D='\033[90m'; N='\033[0m'; B='\033[1m'
-CFG_TG="/etc/frenet/tg-backup.conf"
+CFG_TG="/etc/sanggar/tg-backup.conf"
 mkdir -p /etc/frenet /tmp
 
 [ -f "$CFG_TG" ] && source "$CFG_TG"
@@ -2041,7 +2041,7 @@ if [ -z "$B_TOKEN" ] || [ -z "$B_CHAT" ]; then
     exit 1
 fi
 
-[ -f /etc/frenet-net.cache ] && source /etc/frenet-net.cache
+[ -f /etc/sanggar-net.cache ] && source /etc/sanggar-net.cache
 IPVPS=$(curl -4sS --max-time 5 ifconfig.me 2>/dev/null | tr -d '[:space:]')
 [ -z "$IPVPS" ] && IPVPS=$(hostname -I 2>/dev/null | awk '{print $1}' | tr -d '[:space:]')
 [ -z "$IPVPS" ] && IPVPS="unknown-ip"
@@ -2116,13 +2116,13 @@ DOM_TUJUAN=$(tr -d '[:space:]' < /etc/xray/domain 2>/dev/null)
 TMP_EXT=$(mktemp -d)
 tar -xzf "$BK_FILE" -C "$TMP_EXT"
 
-mkdir -p /etc/frenet/ssh /etc/frenet/xray /etc/frenet/lock
-[ -d "$TMP_EXT/etc/frenet/ssh" ] && cp -f "$TMP_EXT/etc/frenet/ssh/"*.db /etc/frenet/ssh/ 2>/dev/null || true
-[ -d "$TMP_EXT/etc/frenet/xray" ] && cp -f "$TMP_EXT/etc/frenet/xray/"*.db /etc/frenet/xray/ 2>/dev/null || true
-[ -f "$TMP_EXT/etc/frenet/tg-backup.conf" ] && cp -f "$TMP_EXT/etc/frenet/tg-backup.conf" /etc/frenet/tg-backup.conf && chmod 600 /etc/frenet/tg-backup.conf
+mkdir -p /etc/sanggar/ssh /etc/sanggar/xray /etc/sanggar/lock
+[ -d "$TMP_EXT/etc/sanggar/ssh" ] && cp -f "$TMP_EXT/etc/sanggar/ssh/"*.db /etc/sanggar/ssh/ 2>/dev/null || true
+[ -d "$TMP_EXT/etc/sanggar/xray" ] && cp -f "$TMP_EXT/etc/sanggar/xray/"*.db /etc/sanggar/xray/ 2>/dev/null || true
+[ -f "$TMP_EXT/etc/sanggar/tg-backup.conf" ] && cp -f "$TMP_EXT/etc/sanggar/tg-backup.conf" /etc/sanggar/tg-backup.conf && chmod 600 /etc/sanggar/tg-backup.conf
 
 CNT_SSH=0
-for f in /etc/frenet/ssh/*.db; do
+for f in /etc/sanggar/ssh/*.db; do
     [ -e "$f" ] || continue
     IFS='|' read -r U P EXP LIM < "$f"
     [ -z "$U" ] || [ -z "$P" ] && continue
@@ -2138,11 +2138,11 @@ for f in /etc/frenet/ssh/*.db; do
 done
 
 CNT_XRAY=0
-for f in /etc/frenet/xray/*.db; do
+for f in /etc/sanggar/xray/*.db; do
     [ -e "$f" ] || continue
     IFS='|' read -r P U CRED EXP < "$f"
     [ -z "$P" ] || [ -z "$CRED" ] && continue
-    [ -f "/etc/frenet/lock/xray-${P}-${U}.lock" ] && continue
+    [ -f "/etc/sanggar/lock/xray-${P}-${U}.lock" ] && continue
     /usr/local/sbin/xray-helper add "$P" "$CRED" "$U" && CNT_XRAY=$((CNT_XRAY + 1))
 done
 
@@ -2167,7 +2167,7 @@ EOF
 cat << 'EOF' > /usr/local/sbin/backup-gdrive
 #!/bin/bash
 C='\033[36m'; G='\033[32m'; R='\033[31m'; Y='\033[33m'; D='\033[90m'; N='\033[0m'
-CONF_GD="/etc/frenet/gdrive.conf"
+CONF_GD="/etc/sanggar/gdrive.conf"
 DEFAULT_GD_URL="https://script.google.com/macros/s/AKfycbxqQ-MNQPmfn_DCwGmBFRC8WHrG-i6W-_qioSzhNYKcmvBBVNkdBSrPOJ9OM5ssXcQCig/exec"
 
 [ -f "$CONF_GD" ] && source "$CONF_GD"
@@ -2232,7 +2232,7 @@ EOF
 cat << 'EOF' > /usr/local/sbin/restore-gdrive
 #!/bin/bash
 C='\033[36m'; G='\033[32m'; R='\033[31m'; Y='\033[33m'; D='\033[90m'; N='\033[0m'; B='\033[1m'
-CONF_GD="/etc/frenet/gdrive.conf"
+CONF_GD="/etc/sanggar/gdrive.conf"
 DEFAULT_GD_URL="https://script.google.com/macros/s/AKfycbxqQ-MNQPmfn_DCwGmBFRC8WHrG-i6W-_qioSzhNYKcmvBBVNkdBSrPOJ9OM5ssXcQCig/exec"
 [ -f "$CONF_GD" ] && source "$CONF_GD"
 GDRIVE_URL="${GDRIVE_URL:-$DEFAULT_GD_URL}"
@@ -2280,15 +2280,15 @@ do_extract_restore() {
     [ -z "$DOM_TUJUAN" ] && DOM_TUJUAN=$(tr -d '[:space:]' < /root/domain 2>/dev/null)
 
     echo -e " ${C}[*] Memulihkan database akun & konfigurasi...${N}"
-    mkdir -p /etc/frenet/ssh /etc/frenet/xray /etc/frenet/lock
-    [ -d "$EXT_DIR/etc/frenet/ssh" ] && cp -af "$EXT_DIR/etc/frenet/ssh/." /etc/frenet/ssh/ 2>/dev/null || true
-    [ -d "$EXT_DIR/etc/frenet/xray" ] && cp -af "$EXT_DIR/etc/frenet/xray/." /etc/frenet/xray/ 2>/dev/null || true
-    [ -d "$EXT_DIR/etc/frenet/slowdns" ] && cp -af "$EXT_DIR/etc/frenet/slowdns/." /etc/frenet/slowdns/ 2>/dev/null || true
-    [ -f "$EXT_DIR/etc/frenet/tg-backup.conf" ] && cp -f "$EXT_DIR/etc/frenet/tg-backup.conf" /etc/frenet/tg-backup.conf && chmod 600 /etc/frenet/tg-backup.conf
+    mkdir -p /etc/sanggar/ssh /etc/sanggar/xray /etc/sanggar/lock
+    [ -d "$EXT_DIR/etc/sanggar/ssh" ] && cp -af "$EXT_DIR/etc/sanggar/ssh/." /etc/sanggar/ssh/ 2>/dev/null || true
+    [ -d "$EXT_DIR/etc/sanggar/xray" ] && cp -af "$EXT_DIR/etc/sanggar/xray/." /etc/sanggar/xray/ 2>/dev/null || true
+    [ -d "$EXT_DIR/etc/sanggar/slowdns" ] && cp -af "$EXT_DIR/etc/sanggar/slowdns/." /etc/sanggar/slowdns/ 2>/dev/null || true
+    [ -f "$EXT_DIR/etc/sanggar/tg-backup.conf" ] && cp -f "$EXT_DIR/etc/sanggar/tg-backup.conf" /etc/sanggar/tg-backup.conf && chmod 600 /etc/sanggar/tg-backup.conf
     [ -f "$EXT_DIR/etc/issue.net" ] && cp -f "$EXT_DIR/etc/issue.net" /etc/issue.net
 
     CNT_SSH=0
-    for f in /etc/frenet/ssh/*.db; do
+    for f in /etc/sanggar/ssh/*.db; do
         [ -e "$f" ] || continue
         IFS='|' read -r U P EXP LIM < "$f"
         [ -z "$U" ] || [ -z "$P" ] && continue
@@ -2304,11 +2304,11 @@ do_extract_restore() {
     done
 
     CNT_XRAY=0
-    for f in /etc/frenet/xray/*.db; do
+    for f in /etc/sanggar/xray/*.db; do
         [ -e "$f" ] || continue
         IFS='|' read -r P U CRED EXP < "$f"
         [ -z "$P" ] || [ -z "$CRED" ] && continue
-        [ -f "/etc/frenet/lock/xray-${P}-${U}.lock" ] && continue
+        [ -f "/etc/sanggar/lock/xray-${P}-${U}.lock" ] && continue
         /usr/local/sbin/xray-helper add "$P" "$CRED" "$U" && CNT_XRAY=$((CNT_XRAY + 1))
     done
 
@@ -2409,10 +2409,10 @@ EOF
 cat << 'EOF' > /usr/local/sbin/m-backup
 #!/bin/bash
 C='\033[36m'; G='\033[32m'; R='\033[31m'; Y='\033[33m'; D='\033[90m'; N='\033[0m'; B='\033[1m'
-CFG_TG="/etc/frenet/tg-backup.conf"
+CFG_TG="/etc/sanggar/tg-backup.conf"
 CRON_GD="/etc/cron.d/frenet-gdrive-backup"
 CRON_TG="/etc/cron.d/frenet-backup"
-CONF_GD="/etc/frenet/gdrive.conf"
+CONF_GD="/etc/sanggar/gdrive.conf"
 DEFAULT_GD_URL="https://script.google.com/macros/s/AKfycbxqQ-MNQPmfn_DCwGmBFRC8WHrG-i6W-_qioSzhNYKcmvBBVNkdBSrPOJ9OM5ssXcQCig/exec"
 pr(){ echo ""; read -n 1 -s -r -p "Tekan tombol apa saja untuk kembali..."; echo ""; }
 
@@ -2594,7 +2594,7 @@ cat << 'EOF' > /usr/local/sbin/frenet-tg-bot
 #!/usr/bin/env python3
 import os, re, time, json, subprocess, urllib.request, urllib.parse
 
-CFG_PATH = "/etc/frenet/tg-backup.conf"
+CFG_PATH = "/etc/sanggar/tg-backup.conf"
 STATE = {}
 
 def load_cfg():
@@ -2642,8 +2642,8 @@ def get_header():
     if os.path.exists("/etc/xray/domain"):
         with open("/etc/xray/domain") as f:
             dom = f.read().strip() or dom
-    ssh_c = len([x for x in os.listdir("/etc/frenet/ssh") if x.endswith(".db")]) if os.path.isdir("/etc/frenet/ssh") else 0
-    xray_files = [x for x in os.listdir("/etc/frenet/xray") if x.endswith(".db")] if os.path.isdir("/etc/frenet/xray") else []
+    ssh_c = len([x for x in os.listdir("/etc/sanggar/ssh") if x.endswith(".db")]) if os.path.isdir("/etc/sanggar/ssh") else 0
+    xray_files = [x for x in os.listdir("/etc/sanggar/xray") if x.endswith(".db")] if os.path.isdir("/etc/sanggar/xray") else []
     vm_c = len([x for x in xray_files if x.startswith("vmess-")])
     vl_c = len([x for x in xray_files if x.startswith("vless-")])
     tr_c = len([x for x in xray_files if x.startswith("trojan-")])
@@ -2683,7 +2683,7 @@ def back_kb():
 
 def list_accounts_text():
     lines = ["◇-------------------------------------◇", "DAFTAR AKUN AKTIF", "◇-------------------------------------◇", "[SSH]"]
-    ssh_dir = "/etc/frenet/ssh"
+    ssh_dir = "/etc/sanggar/ssh"
     ssh_found = False
     if os.path.isdir(ssh_dir):
         for fn in sorted(os.listdir(ssh_dir)):
@@ -2698,7 +2698,7 @@ def list_accounts_text():
         lines.append("- (kosong)")
 
     lines.extend(["◇-------------------------------------◇", "[VMESS / VLESS / TROJAN]"])
-    xray_dir = "/etc/frenet/xray"
+    xray_dir = "/etc/sanggar/xray"
     xray_found = False
     if os.path.isdir(xray_dir):
         for fn in sorted(os.listdir(xray_dir)):
@@ -2719,23 +2719,23 @@ def delete_account(proto, user):
     if not user:
         return "[!] Username kosong."
     if proto == "ssh":
-        db = f"/etc/frenet/ssh/{user}.db"
+        db = f"/etc/sanggar/ssh/{user}.db"
         if not os.path.exists(db):
             return f"[!] Akun SSH '{user}' tidak ditemukan."
         run_cmd(["pkill", "-u", user])
         run_cmd(["userdel", "-f", user])
-        for p in (db, f"/etc/frenet/lock/{user}.lock"):
+        for p in (db, f"/etc/sanggar/lock/{user}.lock"):
             if os.path.exists(p):
                 os.remove(p)
         return f"[OK] Akun SSH '{user}' berhasil dihapus."
     else:
-        db = f"/etc/frenet/xray/{proto}-{user}.db"
+        db = f"/etc/sanggar/xray/{proto}-{user}.db"
         if not os.path.exists(db):
             return f"[!] Akun {proto.upper()} '{user}' tidak ditemukan."
         parts = open(db).read().strip().split("|")
         cred = parts[2] if len(parts) > 2 else ""
         run_cmd(["/usr/local/sbin/xray-helper", "del", proto, cred, user])
-        for p in (db, f"/etc/frenet/lock/xray-{proto}-{user}.lock"):
+        for p in (db, f"/etc/sanggar/lock/xray-{proto}-{user}.lock"):
             if os.path.exists(p):
                 os.remove(p)
         run_cmd(["systemctl", "restart", "xray"])
@@ -3043,9 +3043,9 @@ if [ -n "$RAW_STATS" ]; then
         while IFS='|' read -r TOT_B USR_X UP_B DN_B; do
             [ -z "$USR_X" ] && continue
             PROTO_X="-"
-            [ -f "/etc/frenet/xray/vmess-${USR_X}.db" ] && PROTO_X="VMESS"
-            [ -f "/etc/frenet/xray/vless-${USR_X}.db" ] && PROTO_X="VLESS"
-            [ -f "/etc/frenet/xray/trojan-${USR_X}.db" ] && PROTO_X="TROJAN"
+            [ -f "/etc/sanggar/xray/vmess-${USR_X}.db" ] && PROTO_X="VMESS"
+            [ -f "/etc/sanggar/xray/vless-${USR_X}.db" ] && PROTO_X="VLESS"
+            [ -f "/etc/sanggar/xray/trojan-${USR_X}.db" ] && PROTO_X="TROJAN"
 
             UP_FMT=$(fmt_bytes "$UP_B")
             DN_FMT=$(fmt_bytes "$DN_B")
@@ -3185,15 +3185,15 @@ EOF
 cat << 'EOF' > /usr/local/sbin/xp
 #!/bin/bash
 NOW=$(date +%s)
-for f in /etc/frenet/ssh/*.db; do
+for f in /etc/sanggar/ssh/*.db; do
     [ -e "$f" ] || continue; IFS='|' read -r U P E L < "$f"; TS=$(date -d "$E" +%s 2>/dev/null)
-    [ -n "$TS" ] && [ "$NOW" -ge "$TS" ] && pkill -u "$U" 2>/dev/null && userdel -f "$U" 2>/dev/null && rm -f "$f" "/etc/frenet/lock/${U}.lock"
+    [ -n "$TS" ] && [ "$NOW" -ge "$TS" ] && pkill -u "$U" 2>/dev/null && userdel -f "$U" 2>/dev/null && rm -f "$f" "/etc/sanggar/lock/${U}.lock"
 done
-for f in /etc/frenet/xray/*.db; do
+for f in /etc/sanggar/xray/*.db; do
     [ -e "$f" ] || continue; IFS='|' read -r P U ID E < "$f"; TS=$(date -d "$E" +%s 2>/dev/null)
     if [ -n "$TS" ] && [ "$NOW" -ge "$TS" ]; then
         /usr/local/sbin/xray-helper del "$P" "$ID"
-        rm -f "$f" "/etc/frenet/lock/xray-${P}-${U}.lock"
+        rm -f "$f" "/etc/sanggar/lock/xray-${P}-${U}.lock"
     fi
 done
 systemctl restart xray 2>/dev/null
@@ -3202,7 +3202,7 @@ EOF
 # ==========================================================
 # 12. UI UTAMA & SUBMENU
 # ==========================================================
-# frenet-ui digantikan oleh sanggar-ui
+# sanggar-ui digantikan oleh sanggar-ui
 ln -sf /usr/local/sbin/sanggar-ui /usr/bin/welcome
 chmod +x /usr/local/sbin/sanggar-ui /usr/bin/welcome
 sed -i '/^welcome$/d' ~/.bashrc
@@ -3321,7 +3321,7 @@ while true; do
     systemctl is-active --quiet frenet-slowdns 2>/dev/null && ST_SDNS="${G}ON${N}"
     DOM_CUR=$(tr -d '[:space:]' < /etc/xray/domain 2>/dev/null)
     NS_CUR="-"
-    [ -f /etc/frenet/slowdns/slowdns.conf ] && source /etc/frenet/slowdns/slowdns.conf && NS_CUR="${NS_DOM:--}"
+    [ -f /etc/sanggar/slowdns/slowdns.conf ] && source /etc/sanggar/slowdns/slowdns.conf && NS_CUR="${NS_DOM:--}"
 
     echo -e "\n ${B}${C}SLOWDNS & DOMAIN MANAGER${N}"
     echo -e " ${D}------------------------------------------${N}"
@@ -3357,7 +3357,7 @@ while true; do
             ;;
         6|06)
             clear
-            rm -f /etc/frenet/slowdns/server.key /etc/frenet/slowdns/server.pub
+            rm -f /etc/sanggar/slowdns/server.key /etc/sanggar/slowdns/server.pub
             setup-slowdns
             pr
             ;;
@@ -3634,7 +3634,7 @@ while true; do
         10) clear; cek-port; read -p " Enter..." ;;
         11) clear; cek-bw; read -p " Enter..." ;;
         12) clear; m-reboot ;;
-        13) rm -f /etc/frenet-net.cache; sleep 1 ;;
+        13) rm -f /etc/sanggar-net.cache; sleep 1 ;;
         14) clear; m-scan ;;
         0|00|x|X) clear; exit 0 ;;
     esac
