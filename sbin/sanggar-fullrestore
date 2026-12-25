@@ -1,0 +1,64 @@
+#!/usr/bin/env bash
+set -uo pipefail
+
+ARCHIVE=$(ls -1t /root/sanggar-backup-*.tar.gz /root/*.zip 2>/dev/null | head -n1 || true)
+[ -n "$ARCHIVE" ] && [ -f "$ARCHIVE" ] || { echo "[!] File backup tidak ditemukan di /root"; exit 1; }
+echo "[*] Pakai arsip: $ARCHIVE"
+
+BAK="/root/backup-sanggar/pre-fullrestore-$(date +%F_%H%M%S)"
+mkdir -p "$BAK"
+cp -a /etc/xray /etc/sanggar /etc/nginx/conf.d "$BAK/" 2>/dev/null || true
+
+TMP="/tmp/fullrestore-$$"
+rm -rf "$TMP" && mkdir -p "$TMP"
+trap 'rm -rf "$TMP"' EXIT
+
+if echo "$ARCHIVE" | grep -q '\.zip$'; then
+    unzip -oq "$ARCHIVE" -d "$TMP" || { echo "[!] Gagal ekstrak zip"; exit 1; }
+else
+    tar -xzf "$ARCHIVE" -C "$TMP" || { echo "[!] Gagal ekstrak tar.gz"; exit 1; }
+fi
+
+# 1. Domain & Xray (timpa total)
+[ -d "$TMP/etc/xray" ] && cp -af "$TMP/etc/xray/." /etc/xray/
+[ -f "$TMP/usr/local/etc/xray/config.json" ] && cp -af "$TMP/usr/local/etc/xray/config.json" /etc/xray/config.json
+[ -f /etc/xray/config.json ] && cp -af /etc/xray/config.json /usr/local/etc/xray/config.json 2>/dev/null || true
+
+# 2. DB SSH & Xray + config Sanggar
+[ -d "$TMP/etc/sanggar" ] && cp -af "$TMP/etc/sanggar/." /etc/sanggar/
+
+# 3. Nginx
+[ -d "$TMP/etc/nginx/conf.d" ] && cp -af "$TMP/etc/nginx/conf.d/." /etc/nginx/conf.d/
+
+# 4. User SSH (jika arsip punya passwd/ atau dari .db)
+if [ -f "$TMP/passwd/passwd.bak" ] && [ -f "$TMP/passwd/shadow.bak" ]; then
+    while IFS=: read -r u x uid gid gecos home shell; do
+        [ -z "$u" ] && continue
+        if ! id "$u" >/dev/null 2>&1; then
+            useradd -u "$uid" -g users -d "${home:-/home/$u}" -s "${shell:-/bin/false}" -M "$u" 2>/dev/null || useradd -M -s /bin/false "$u" 2>/dev/null || true
+        fi
+        SH_LINE=$(grep "^${u}:" "$TMP/passwd/shadow.bak" | head -n1 || true)
+        if [ -n "$SH_LINE" ]; then
+            awk -F: -v u="$u" -v line="$SH_LINE" 'BEGIN{OFS=":"} $1==u{next} {print} END{print line}' /etc/shadow > /etc/shadow.tmp \
+                && mv /etc/shadow.tmp /etc/shadow && chmod 640 /etc/shadow 2>/dev/null || true
+        fi
+    done < "$TMP/passwd/passwd.bak"
+fi
+
+# 5. Permission log Xray & restart semua servis
+XRAY_USR=$(grep -h '^User=' /etc/systemd/system/xray.service /etc/systemd/system/xray.service.d/*.conf 2>/dev/null | tail -n1 | cut -d= -f2 || true)
+XRAY_GRP=$(grep -h '^Group=' /etc/systemd/system/xray.service /etc/systemd/system/xray.service.d/*.conf 2>/dev/null | tail -n1 | cut -d= -f2 || true)
+XRAY_USR=${XRAY_USR:-xray}; XRAY_GRP=${XRAY_GRP:-$XRAY_USR}
+mkdir -p /var/log/xray
+chown -R "${XRAY_USR}:${XRAY_GRP}" /var/log/xray 2>/dev/null || true
+
+nginx -t && systemctl reload nginx 2>/dev/null || true
+XRAY_BIN=$(command -v xray || echo /usr/local/bin/xray)
+"$XRAY_BIN" run -test -config /etc/xray/config.json && systemctl restart xray.service 2>/dev/null || true
+systemctl restart ws.service dropbear ssh 2>/dev/null || true
+
+echo "=== SELESAI FULL RESTORE ==="
+echo "Domain      : $(cat /etc/xray/domain 2>/dev/null || echo '-')"
+echo "SSH DB      : $(find /etc/sanggar/ssh -maxdepth 1 -name '*.db' 2>/dev/null | wc -l)"
+echo "Xray clients: $(python3 -c "import json; d=json.load(open('/etc/xray/config.json')); print(sum(len(i.get('settings',{}).get('clients',[])) for i in d.get('inbounds',[])))" 2>/dev/null || echo 0)"
+systemctl is-active nginx xray.service ws.service dropbear ssh || true
