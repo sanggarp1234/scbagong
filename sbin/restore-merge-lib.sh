@@ -216,7 +216,10 @@ PY
         fi
     fi
 
-    chown -R nobody:nogroup /var/log/xray 2>/dev/null || true
+    XRAY_USR=$(grep -h "^User=" /etc/systemd/system/xray.service /etc/systemd/system/xray.service.d/*.conf 2>/dev/null | tail -n1 | cut -d= -f2)
+    XRAY_GRP=$(grep -h "^Group=" /etc/systemd/system/xray.service /etc/systemd/system/xray.service.d/*.conf 2>/dev/null | tail -n1 | cut -d= -f2)
+    XRAY_USR=${XRAY_USR:-xray}; XRAY_GRP=${XRAY_GRP:-$XRAY_USR}
+    chown -R "${XRAY_USR}:${XRAY_GRP}" /var/log/xray 2>/dev/null || true
     chmod 640 /var/log/xray/*.log 2>/dev/null || true
 
     if nginx -t >/dev/null 2>&1; then
