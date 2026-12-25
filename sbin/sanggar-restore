@@ -1,0 +1,30 @@
+#!/usr/bin/env bash
+set -e
+ARCHIVE="${1:-}"
+if [ -z "$ARCHIVE" ] || [ ! -f "$ARCHIVE" ]; then
+    echo "Pemakaian: sanggar-restore /path/ke/backup.zip|.tar.gz"
+    exit 1
+fi
+EXT_DIR="/tmp/sanggar-restore-$$"
+rm -rf "$EXT_DIR" && mkdir -p "$EXT_DIR"
+if unzip -tq "$ARCHIVE" >/dev/null 2>&1; then
+    unzip -oq "$ARCHIVE" -d "$EXT_DIR"
+elif tar -tzf "$ARCHIVE" >/dev/null 2>&1; then
+    tar -xzf "$ARCHIVE" -C "$EXT_DIR"
+else
+    echo "[!] File bukan arsip .zip / .tar.gz yang valid!"
+    rm -rf "$EXT_DIR"
+    exit 1
+fi
+source /usr/local/sbin/restore-merge-lib.sh
+apply_merged_restore "$EXT_DIR" 1
+if [ ! -s /etc/xray/config.json ] && [ -s "$EXT_DIR/usr/local/etc/xray/config.json" ]; then
+    cp -a "$EXT_DIR/usr/local/etc/xray/config.json" /etc/xray/config.json
+fi
+XRAY_USR=$(grep -h '^User=' /etc/systemd/system/xray.service /etc/systemd/system/xray.service.d/*.conf 2>/dev/null | tail -n1 | cut -d= -f2)
+XRAY_GRP=$(grep -h '^Group=' /etc/systemd/system/xray.service /etc/systemd/system/xray.service.d/*.conf 2>/dev/null | tail -n1 | cut -d= -f2)
+XRAY_USR=${XRAY_USR:-xray}; XRAY_GRP=${XRAY_GRP:-$XRAY_USR}
+chown -R "${XRAY_USR}:${XRAY_GRP}" /var/log/xray 2>/dev/null || true
+systemctl restart xray.service 2>/dev/null || true
+rm -rf "$EXT_DIR"
+echo "[OK] Restore selesai. SSH DB: $(find /etc/sanggar/ssh -maxdepth 1 -name '*.db' 2>/dev/null | wc -l) | Xray clients: $(python3 -c "import json; d=json.load(open('/etc/xray/config.json')); print(sum(len(i.get('settings',{}).get('clients',[])) for i in d.get('inbounds',[])))" 2>/dev/null || echo 0)"
