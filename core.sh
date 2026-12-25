@@ -2529,6 +2529,7 @@ while true; do
     echo -e " ${C}[05]${N} Cek Daftar File di Google Drive"
     echo -e " ${C}[06]${N} Ubah URL Web App Google Drive"
     echo -e " ${C}[07]${N} Pengaturan Bot Telegram & Data Akun"
+    echo -e " ${C}[08]${N} Restore dari /root (Termius)"
     echo -e " ${R}[00]${N} Kembali"
     echo -e " ${D}------------------------------------------${N}"
     echo -ne " ${C}Backup ›${N} "; read -r opt
@@ -2585,6 +2586,19 @@ while true; do
             fi
             pr ;;
         7|07) menu_telegram ;;
+        8|08)
+            clear
+            LATEST_ARC=$(ls -1t /root/sanggar-backup-*.tar.gz /root/*.zip 2>/dev/null | head -n1 || true)
+            echo "=== RESTORE DARI /root (TERMIUS) ==="
+            echo "Arsip terbaru: ${LATEST_ARC:-TIDAK ADA}"
+            read -r -p "Ketik YES untuk FULL RESTORE (timpa Xray/DB/shadow): " CONFIRM
+            if [ "$CONFIRM" = "YES" ]; then
+                /usr/local/sbin/sanggar-fullrestore
+            else
+                echo "Dibatalkan."
+            fi
+            pr
+            ;;
         0|00|x|X) clear; exit 0 ;;
     esac
 done
