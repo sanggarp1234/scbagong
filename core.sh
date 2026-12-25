@@ -3704,6 +3704,17 @@ WantedBy=multi-user.target
 EOF
 
 chmod +x /usr/local/sbin/{ssh-conn-list,sanggar-tg-bot,add-ssh,trial-ssh,del-ssh,renew-ssh,cek-ssh,member-ssh,lock-ssh,unlock-ssh,limit-ssh-ip,add-vmess,add-vless,add-trojan,trial-vmess,trial-vless,trial-trojan,del-v2ray,del-trojan,lock-xray,unlock-xray,renew-v2ray,renew-trojan,cek-v2ray,member-v2ray,member-trojan,setup-slowdns,cek-slowdns,fix-domain,fix-banner,fix-xray,backup-gdrive,restore-gdrive,backup-tg,restore-tg,m-backup,cek-port,cek-bw,clean-ram,m-reboot,send-nota-tg,send-akun-rekap,xray-helper,set-ssh-limit,set-xray-quota,limit-xray-quota,reset-xray-quota,xp,sanggar-ui,m-ssh,m-v2ray,m-trojan,m-slowdns,m-scan,menu}
+
+# --- SANGGAR SBIN SYNC (m-backup & sanggar-fullrestore) ---
+REPO_DIR="${SCRIPT_DIR:-$(cd "$(dirname "${BASH_SOURCE[0]}")" 2>/dev/null && pwd)}"
+for _bin in m-backup sanggar-fullrestore; do
+    if [ -f "$REPO_DIR/sbin/$_bin" ]; then
+        [ -f "/usr/local/sbin/$_bin" ] && cp -a "/usr/local/sbin/$_bin" "/root/backup-sanggar/${_bin}.$(date +%F_%H%M%S).bak" 2>/dev/null || true
+        cp -f "$REPO_DIR/sbin/$_bin" "/usr/local/sbin/$_bin"
+        chmod +x "/usr/local/sbin/$_bin"
+    fi
+done
+unset _bin REPO_DIR
 ln -sf /usr/local/sbin/menu /usr/bin/menu
 ln -sf /usr/local/sbin/restore-gdrive /usr/local/sbin/restore-link
 
