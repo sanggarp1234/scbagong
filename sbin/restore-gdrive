@@ -1,0 +1,129 @@
+#!/bin/bash
+C='\033[36m'; G='\033[32m'; R='\033[31m'; Y='\033[33m'; D='\033[90m'; N='\033[0m'; B='\033[1m'
+CONF_GD="/etc/sanggar/gdrive.conf"
+DEFAULT_GD_URL="https://script.google.com/macros/s/AKfycbxqQ-MNQPmfn_DCwGmBFRC8WHrG-i6W-_qioSzhNYKcmvBBVNkdBSrPOJ9OM5ssXcQCig/exec"
+[ -f "$CONF_GD" ] && source "$CONF_GD"
+GDRIVE_URL="${GDRIVE_URL:-$DEFAULT_GD_URL}"
+
+download_gdrive_link() {
+    local RAW_URL="$1"
+    local DEST="$2"
+    local FID=""
+    if [[ "$RAW_URL" =~ id=([a-zA-Z0-9_-]+) ]]; then
+        FID="${BASH_REMATCH[1]}"
+    elif [[ "$RAW_URL" =~ /d/([a-zA-Z0-9_-]+) ]]; then
+        FID="${BASH_REMATCH[1]}"
+    fi
+    if [ -n "$FID" ]; then
+        curl -sL --max-time 60 "https://drive.usercontent.google.com/download?id=${FID}&export=download&confirm=t" -o "$DEST"
+        if ! unzip -tq "$DEST" >/dev/null 2>&1 && ! tar -tzf "$DEST" >/dev/null 2>&1; then
+            curl -sL --max-time 60 "https://drive.google.com/uc?export=download&confirm=t&id=${FID}" -o "$DEST"
+        fi
+    else
+        curl -sL --max-time 60 "$RAW_URL" -o "$DEST"
+    fi
+}
+
+do_extract_restore() {
+    local ARCHIVE="$1"
+    if [ ! -s "$ARCHIVE" ]; then
+        echo -e "\n ${R}[!] File backup kosong atau gagal diunduh!${N}"
+        return 1
+    fi
+
+    local EXT_DIR="/tmp/sanggar-restore-$$"
+    mkdir -p "$EXT_DIR"
+
+    if unzip -tq "$ARCHIVE" >/dev/null 2>&1; then
+        unzip -oq "$ARCHIVE" -d "$EXT_DIR"
+    elif tar -tzf "$ARCHIVE" >/dev/null 2>&1; then
+        tar -xzf "$ARCHIVE" -C "$EXT_DIR"
+    else
+        echo -e "\n ${R}[!] File bukan arsip .zip / .tar.gz yang valid!${N}"
+        rm -rf "$EXT_DIR"
+        return 1
+    fi
+
+    source /usr/local/sbin/restore-merge-lib.sh
+    apply_merged_restore "$EXT_DIR" 1
+    echo -e " ${D}------------------------------------------${N}"
+    echo -e " Akun SSH  : ${G}${CNT_SSH} akun${N}"
+    echo -e " Akun Xray : ${G}${CNT_XRAY} akun${N}"
+    echo -e " Domain    : ${C}${DOM_TUJUAN:-tetap}${N}"
+    echo -e " ${D}------------------------------------------${N}"
+}
+
+if [ -n "$1" ]; then
+    DL_FILE="/tmp/sanggar-link-$$.zip"
+    echo -e " ${C}[*] Mengunduh backup dari link...${N}"
+    download_gdrive_link "$1" "$DL_FILE"
+    do_extract_restore "$DL_FILE"
+    rm -f "$DL_FILE"
+    exit $?
+fi
+
+clear
+echo -e "\n ${B}${C}RESTORE DATA SANGGAR VIP${N}"
+echo -e " ${D}------------------------------------------${N}"
+echo -e " ${C}[01]${N} Tempel Link Google Drive (Direct URL)"
+echo -e " ${C}[02]${N} Pilih dari Folder Google Drive"
+echo -e " ${C}[03]${N} Restore dari Backup Lokal (.zip / .tar.gz)"
+echo -e " ${R}[00]${N} Kembali"
+echo -e " ${D}------------------------------------------${N}"
+echo -ne " ${C}Pilih ›${N} "; read -r r_opt
+
+case $r_opt in
+    1|01)
+        echo ""
+        read -p " Tempel Link Google Drive: " IN_LINK
+        [ -z "$IN_LINK" ] && echo -e " ${R}[!] Link tidak boleh kosong.${N}" && exit 1
+        DL_FILE="/tmp/sanggar-link-$$.zip"
+        echo -e " ${C}[*] Mengunduh file dari link...${N}"
+        download_gdrive_link "$IN_LINK" "$DL_FILE"
+        do_extract_restore "$DL_FILE"
+        rm -f "$DL_FILE"
+        ;;
+    2|02)
+        echo -e "\n ${C}[*] Mengambil daftar file dari Google Drive...${N}"
+        LIST_RAW=$(curl -sL --max-time 30 "${GDRIVE_URL}?action=list")
+        if [ -z "$LIST_RAW" ] || [[ "$LIST_RAW" == ERROR* ]] || [[ "$LIST_RAW" == \<* ]]; then
+            echo -e " ${R}[!] Gagal membaca daftar Drive atau folder masih kosong.${N}"
+            exit 1
+        fi
+        mapfile -t ITEMS <<< "$LIST_RAW"
+        echo -e " ${D}------------------------------------------${N}"
+        idx=1
+        for line in "${ITEMS[@]}"; do
+            IFS='|' read -r fid fname fsize flink <<< "$line"
+            printf " ${C}[%02d]${N} %s ${D}(%s)${N}\n" "$idx" "$fname" "$fsize"
+            idx=$((idx + 1))
+        done
+        echo -e " ${D}------------------------------------------${N}"
+        echo -ne " ${C}Pilih nomor file ›${N} "; read -r fnum
+        if [[ "$fnum" =~ ^[0-9]+$ ]] && [ "$fnum" -ge 1 ] && [ "$fnum" -le "${#ITEMS[@]}" ]; then
+            SEL="${ITEMS[$((fnum-1))]}"
+            IFS='|' read -r SEL_ID SEL_NAME _ _ <<< "$SEL"
+            echo -ne " Yakin restore ${Y}${SEL_NAME}${N}? (y/n): "; read -r YN
+            if [[ "$YN" =~ ^[Yy]$ ]]; then
+                DL_FILE="/tmp/${SEL_NAME}"
+                echo -e " ${C}[*] Mengunduh ${SEL_NAME} dari Google Drive...${N}"
+                curl -sL --max-time 60 "${GDRIVE_URL}?action=download&id=${SEL_ID}" | base64 -d > "$DL_FILE"
+                do_extract_restore "$DL_FILE"
+                rm -f "$DL_FILE"
+            fi
+        fi
+        ;;
+    3|03)
+        mapfile -t LOCALS < <(ls -1t /root/backup-sanggar/*.zip /tmp/sanggar-backup-*.tar.gz /root/sanggar-backup-*.tar.gz 2>/dev/null)
+        [ "${#LOCALS[@]}" -eq 0 ] && echo -e "\n ${Y}[!] Tidak ada file backup lokal.${N}" && exit 1
+        idx=1
+        for lf in "${LOCALS[@]}"; do
+            printf " ${C}[%02d]${N} %s\n" "$idx" "$(basename "$lf")"
+            idx=$((idx + 1))
+        done
+        echo -ne " ${C}Pilih nomor file ›${N} "; read -r lnum
+        if [[ "$lnum" =~ ^[0-9]+$ ]] && [ "$lnum" -ge 1 ] && [ "$lnum" -le "${#LOCALS[@]}" ]; then
+            do_extract_restore "${LOCALS[$((lnum-1))]}"
+        fi
+        ;;
+esac

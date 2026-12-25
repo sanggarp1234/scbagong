@@ -1,0 +1,15 @@
+#!/bin/bash
+source /usr/local/sbin/restore-merge-lib.sh
+BK_FILE="$1"
+[ -z "$BK_FILE" ] && BK_FILE=$(ls -t /tmp/sanggar-backup-*.tar.gz /root/sanggar-backup-*.tar.gz /root/backup-sanggar/*.zip 2>/dev/null | head -n1)
+[ -z "$BK_FILE" ] || [ ! -f "$BK_FILE" ] && { echo "[!] File backup tidak ditemukan."; exit 1; }
+TMP_EXT=$(mktemp -d)
+if unzip -tq "$BK_FILE" >/dev/null 2>&1; then
+    unzip -oq "$BK_FILE" -d "$TMP_EXT"
+elif tar -tzf "$BK_FILE" >/dev/null 2>&1; then
+    tar -xzf "$BK_FILE" -C "$TMP_EXT"
+else
+    rm -rf "$TMP_EXT"; echo "[!] Arsip tidak valid."; exit 1
+fi
+apply_merged_restore "$TMP_EXT" 1
+rm -rf "$TMP_EXT"
