@@ -1,0 +1,195 @@
+#!/bin/bash
+C='\033[36m'; G='\033[32m'; R='\033[31m'; Y='\033[33m'; D='\033[90m'; N='\033[0m'; B='\033[1m'
+CFG_TG="/etc/sanggar/tg-backup.conf"
+CRON_GD="/etc/cron.d/sanggar-gdrive-backup"
+CRON_TG="/etc/cron.d/sanggar-backup"
+CONF_GD="/etc/sanggar/gdrive.conf"
+DEFAULT_GD_URL="https://script.google.com/macros/s/AKfycbxqQ-MNQPmfn_DCwGmBFRC8WHrG-i6W-_qioSzhNYKcmvBBVNkdBSrPOJ9OM5ssXcQCig/exec"
+pr(){ echo ""; read -n 1 -s -r -p "Tekan tombol apa saja untuk kembali..."; echo ""; }
+
+save_conf() {
+    cat << CONF > "$CFG_TG"
+BACKUP_BOT_TOKEN="${BACKUP_BOT_TOKEN}"
+BACKUP_CHAT_ID="${BACKUP_CHAT_ID}"
+AKUN_BOT_TOKEN="${AKUN_BOT_TOKEN}"
+AKUN_CHAT_ID="${AKUN_CHAT_ID}"
+AKUN_AUTO_NOTIF="${AKUN_AUTO_NOTIF:-1}"
+BOT_TOKEN="${BACKUP_BOT_TOKEN}"
+CHAT_ID="${BACKUP_CHAT_ID}"
+CONF
+    chmod 600 "$CFG_TG"
+}
+
+menu_telegram() {
+    while true; do
+        [ -f "$CFG_TG" ] && source "$CFG_TG"
+        B_TOKEN="${BACKUP_BOT_TOKEN:-$BOT_TOKEN}"
+        B_CHAT="${BACKUP_CHAT_ID:-$CHAT_ID}"
+        A_TOKEN="${AKUN_BOT_TOKEN:-${NOTIF_BOT_TOKEN:-}}"
+        A_CHAT="${AKUN_CHAT_ID:-${NOTIF_CHAT_ID:-}}"
+
+        ST_BK="${R}◯ Belum diset${N}"; [ -n "$B_TOKEN" ] && [ -n "$B_CHAT" ] && ST_BK="${G}⬤ ID:${B_CHAT}${N}"
+        ST_AK="${R}◯ Belum diset${N}"; [ -n "$A_TOKEN" ] && [ -n "$A_CHAT" ] && ST_AK="${G}⬤ ID:${A_CHAT}${N}"
+        ST_BOT="${R}◯ OFF${N}"; systemctl is-active --quiet sanggar-tg-bot 2>/dev/null && ST_BOT="${G}⬤ ON${N}"
+        AUTO_ST="${G}AKTIF${N}"; [ "${AKUN_AUTO_NOTIF:-1}" = "0" ] && AUTO_ST="${Y}NONAKTIF${N}"
+
+        clear
+        echo -e "\n ${B}${C}PENGATURAN BOT TELEGRAM & DATA AKUN${N}"
+        echo -e " ${D}------------------------------------------${N}"
+        echo -e " Bot Backup    : ${ST_BK}"
+        echo -e " Bot Data Akun : ${ST_AK}"
+        echo -e " Bot Menu Akun : ${ST_BOT}"
+        echo -e " Auto-Notif    : ${AUTO_ST}"
+        echo -e " ${D}------------------------------------------${N}"
+        echo -e " ${C}[01]${N} Backup Sekarang via Telegram (.tar.gz)"
+        echo -e " ${C}[02]${N} Set ID & Key Bot Backup"
+        echo -e " ${C}[03]${N} Set ID & Key Bot Data Akun"
+        echo -e " ${C}[04]${N} Kirim Rekap Data Akun Sekarang"
+        echo -e " ${C}[05]${N} Aktif / Matikan Auto-Notif Buat Akun"
+        echo -e " ${C}[06]${N} Start / Restart Bot Menu Akun Tele"
+        echo -e " ${R}[00]${N} Kembali"
+        echo -e " ${D}------------------------------------------${N}"
+        echo -ne " ${C}Telegram ›${N} "; read -r topt
+        case $topt in
+            1|01) clear; /usr/local/sbin/backup-tg; pr ;;
+            2|02)
+                clear
+                read -p " ID Backup  [${B_CHAT}]: " IN_BC
+                read -p " Key Backup [enter=tetap]: " IN_BT
+                [ -n "$IN_BC" ] && BACKUP_CHAT_ID="$IN_BC"
+                [ -n "$IN_BT" ] && BACKUP_BOT_TOKEN="$IN_BT"
+                [ -n "$BACKUP_CHAT_ID" ] && [ -n "$BACKUP_BOT_TOKEN" ] && save_conf && echo -e "\n ${G}[OK] Tersimpan!${N}" || echo -e "\n ${R}[!] Gagal simpan.${N}"
+                pr ;;
+            3|03)
+                clear
+                read -p " ID Data Akun  [${A_CHAT}]: " IN_AC
+                read -p " Key Data Akun [enter=tetap]: " IN_AT
+                [ -n "$IN_AC" ] && AKUN_CHAT_ID="$IN_AC"
+                [ -n "$IN_AT" ] && AKUN_BOT_TOKEN="$IN_AT"
+                if [ -n "$AKUN_CHAT_ID" ] && [ -n "$AKUN_BOT_TOKEN" ]; then
+                    save_conf
+                    systemctl restart sanggar-tg-bot >/dev/null 2>&1 || true
+                    echo -e "\n ${G}[OK] Tersimpan & Bot di-restart!${N}"
+                else
+                    echo -e "\n ${R}[!] Gagal simpan.${N}"
+                fi
+                pr ;;
+            4|04) clear; /usr/local/sbin/send-akun-rekap; pr ;;
+            5|05)
+                clear
+                if [ "${AKUN_AUTO_NOTIF:-1}" = "0" ]; then AKUN_AUTO_NOTIF="1"; else AKUN_AUTO_NOTIF="0"; fi
+                save_conf
+                echo -e "\n ${G}[OK] Status Auto-Notif diubah.${N}"
+                pr ;;
+            6|06)
+                clear
+                systemctl enable sanggar-tg-bot >/dev/null 2>&1 || true
+                systemctl restart sanggar-tg-bot >/dev/null 2>&1 || true
+                sleep 1
+                systemctl is-active --quiet sanggar-tg-bot && echo -e "\n ${G}[OK] Bot Menu Akun aktif!${N}" || echo -e "\n ${R}[!] Bot gagal jalan.${N}"
+                pr ;;
+            0|00|x|X) return ;;
+        esac
+    done
+}
+
+while true; do
+    clear
+    [ -f "$CONF_GD" ] && source "$CONF_GD"
+    GDRIVE_URL="${GDRIVE_URL:-$DEFAULT_GD_URL}"
+    if [ -n "$GDRIVE_URL" ]; then ST_URL="${G}⬤ TERHUBUNG${N}"; else ST_URL="${R}◯ BELUM DIATUR${N}"; fi
+    if [ -f "$CRON_GD" ]; then
+        JAM_GD=$(awk '{printf "%02d:%02d", $2, $1}' "$CRON_GD" 2>/dev/null)
+        ST_AUTO="${G}⬤ AKTIF (${JAM_GD} WIB)${N}"
+    else
+        ST_AUTO="${R}◯ NONAKTIF${N}"
+    fi
+    LAST_LOG=$(tail -n 1 /var/log/sanggar-backup.log 2>/dev/null)
+    [ -z "$LAST_LOG" ] && LAST_LOG="-"
+
+    echo -e "\n ${B}${C}BACKUP & RESTORE GOOGLE DRIVE${N}"
+    echo -e " ${D}------------------------------------------${N}"
+    echo -e " Status Drive : ${ST_URL}"
+    echo -e " Auto-Backup  : ${ST_AUTO}"
+    echo -e " Terakhir     : ${D}${LAST_LOG}${N}"
+    echo -e " ${D}------------------------------------------${N}"
+    echo -e " ${C}[01]${N} Backup Sekarang ke Google Drive (.zip)"
+    echo -e " ${C}[02]${N} Restore Data (Link / Drive / Lokal)"
+    echo -e " ${C}[03]${N} Aktif / Matikan Auto-Backup (02:00 WIB)"
+    echo -e " ${C}[04]${N} Atur Jam Auto-Backup Custom"
+    echo -e " ${C}[05]${N} Cek Daftar File di Google Drive"
+    echo -e " ${C}[06]${N} Ubah URL Web App Google Drive"
+    echo -e " ${C}[07]${N} Pengaturan Bot Telegram & Data Akun"
+    echo -e " ${C}[08]${N} Restore dari /root (Termius)"
+    echo -e " ${R}[00]${N} Kembali"
+    echo -e " ${D}------------------------------------------${N}"
+    echo -ne " ${C}Backup ›${N} "; read -r opt
+
+    case $opt in
+        1|01) clear; /usr/local/sbin/backup-gdrive; pr ;;
+        2|02) clear; /usr/local/sbin/restore-gdrive; pr ;;
+        3|03)
+            clear
+            if [ -f "$CRON_GD" ]; then
+                rm -f "$CRON_GD"; systemctl restart cron >/dev/null 2>&1
+                echo -e "\n ${Y}[OK] Auto-Backup Google Drive dimatikan.${N}"
+            else
+                echo "0 2 * * * root /usr/local/sbin/backup-gdrive >/dev/null 2>&1" > "$CRON_GD"
+                systemctl restart cron >/dev/null 2>&1
+                echo -e "\n ${G}[OK] Auto-Backup Google Drive aktif tiap jam 02:00 WIB!${N}"
+            fi
+            pr ;;
+        4|04)
+            clear
+            echo -e "\n ${B}${C}ATUR JAM AUTO-BACKUP GOOGLE DRIVE${N}"
+            read -p " Jam (0-23, contoh 2 untuk jam 02:00): " H_GD
+            read -p " Menit (0-59, default 0): " M_GD
+            M_GD=${M_GD:-0}
+            if [[ "$H_GD" =~ ^[0-9]+$ ]] && [ "$H_GD" -ge 0 ] && [ "$H_GD" -le 23 ] && [[ "$M_GD" =~ ^[0-9]+$ ]] && [ "$M_GD" -ge 0 ] && [ "$M_GD" -le 59 ]; then
+                echo "${M_GD} ${H_GD} * * * root /usr/local/sbin/backup-gdrive >/dev/null 2>&1" > "$CRON_GD"
+                systemctl restart cron >/dev/null 2>&1
+                printf "\n ${G}[OK] Auto-Backup diset ke jam %02d:%02d WIB!${N}\n" "$H_GD" "$M_GD"
+            else
+                echo -e "\n ${R}[!] Format jam/menit tidak valid.${N}"
+            fi
+            pr ;;
+        5|05)
+            clear
+            echo -e "\n ${B}${C}DAFTAR BACKUP DI GOOGLE DRIVE${N}"
+            echo -e " ${D}------------------------------------------${N}"
+            RAW_L=$(curl -sL --max-time 30 "${GDRIVE_URL}?action=list")
+            if [ -z "$RAW_L" ] || [[ "$RAW_L" == ERROR* ]] || [[ "$RAW_L" == \<* ]]; then
+                echo -e " ${D}Folder kosong atau gagal terhubung.${N}"
+            else
+                echo "$RAW_L" | awk -F'|' '{printf "  • %-24s (%s)\n", $2, $3}'
+            fi
+            echo -e " ${D}------------------------------------------${N}"
+            pr ;;
+        6|06)
+            clear
+            echo -e "\n ${B}${C}UBAH URL WEB APP GOOGLE DRIVE${N}"
+            echo -e " ${D}URL Saat Ini: ${GDRIVE_URL}${N}"
+            read -p " URL Baru (kosong=batal): " NEW_GD
+            if [ -n "$NEW_GD" ]; then
+                echo "GDRIVE_URL=\"${NEW_GD}\"" > "$CONF_GD"
+                chmod 600 "$CONF_GD"
+                echo -e "\n ${G}[OK] URL Web App Google Drive diperbarui!${N}"
+            fi
+            pr ;;
+        7|07) menu_telegram ;;
+        8|08)
+            clear
+            LATEST_ARC=$(ls -1t /root/sanggar-backup-*.tar.gz /root/*.zip 2>/dev/null | head -n1 || true)
+            echo "=== RESTORE DARI /root (TERMIUS) ==="
+            echo "Arsip terbaru: ${LATEST_ARC:-TIDAK ADA}"
+            read -r -p "Ketik YES untuk FULL RESTORE (timpa Xray/DB/shadow): " CONFIRM
+            if [ "$CONFIRM" = "YES" ]; then
+                /usr/local/sbin/sanggar-fullrestore
+            else
+                echo "Dibatalkan."
+            fi
+            pr
+            ;;
+        0|00|x|X) clear; exit 0 ;;
+    esac
+done
